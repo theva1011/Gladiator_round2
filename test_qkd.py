@@ -84,6 +84,17 @@ def test_relay_and_otp():
     assert r["links"][1]["run"]["aborted"] and not r["links"][0]["run"]["aborted"]
 
 
+def test_error_correction_and_privacy_amplification():
+    r = qkd.bb84(8000, noise=0.05, seed=13)
+    post = qkd.distil(r, np.random.default_rng(14))
+    assert post["ok"] and post["residual"] == 0 and post["fixed"] > 0
+    assert np.array_equal(post["ka"], post["kb"])
+    assert post["final"] < post["raw"] - post["leaked"]  # key shrinks by at least the leaked parities
+    msg = "Noisy links still deliver this message intact."
+    net = qkd.relay_network(["A", "R", "B"], msg, [0.03, 0.05], seed=15)
+    assert net["ok"] and net["key_errors"] == 0 and net["received"] == msg
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

@@ -219,31 +219,113 @@ def otp(bits, key):
     return np.bitwise_xor(bits, key[: len(bits)])
 
 
+def binary_entropy(q):
+    q = min(max(q, 1e-12), 1 - 1e-12)
+    return -q * math.log2(q) - (1 - q) * math.log2(1 - q)
+
+
+def reconcile(ka, kb, qber, rng, passes=4, verify_bits=32):
+    """Error correction (a simple Cascade-style BINARY protocol).
+    Each pass shuffles the key the same way on both sides (public permutation), splits it into
+    blocks, compares block parities in public and binary-searches every odd block to fix one error.
+    Every announced parity is one bit leaked to Eve. A final random-parity check verifies the keys.
+    Returns (corrected Bob key, bits leaked, errors fixed, verified)."""
+    kb = kb.copy()
+    n = ka.size
+    leaked = fixed = 0
+    k0 = max(4, int(0.73 / max(qber, 0.01)))  # standard first-pass block size
+    # Passes with growing blocks, then clean-up passes (an even number of errors in one block
+    # hides itself, so reshuffle until two passes in a row find nothing).
+    sizes = [k0 * 2 ** p for p in range(passes)] + [2 * k0] * 30
+    clean = 0
+    for p, k in enumerate(sizes):
+        if p >= passes and clean >= 2:
+            break
+        before = fixed
+        perm = rng.permutation(n) if p else np.arange(n)
+        a, b = ka[perm], kb[perm]
+        for start in range(0, n, k):
+            lo, hi = start, min(start + k, n)
+            leaked += 1
+            if a[lo:hi].sum() % 2 == b[lo:hi].sum() % 2:
+                continue
+            while hi - lo > 1:  # binary search for the wrong bit
+                mid = (lo + hi) // 2
+                leaked += 1
+                if a[lo:mid].sum() % 2 != b[lo:mid].sum() % 2:
+                    hi = mid
+                else:
+                    lo = mid
+            b[lo] ^= 1
+            fixed += 1
+        kb[perm] = b
+        clean = clean + 1 if fixed == before else 0
+    checks = rng.integers(0, 2, (verify_bits, n))
+    verified = bool(np.array_equal(checks @ ka % 2, checks @ kb % 2))
+    return kb, leaked + verify_bits, fixed, verified
+
+
+def privacy_amplification(key, out_len, rng):
+    """Universal hashing: multiply the key by a public random binary matrix (mod 2).
+    Shrinks the key so that Eve's partial knowledge and the leaked parities are washed out."""
+    m = rng.integers(0, 2, (out_len, key.size))
+    return (m @ key) % 2
+
+
+def distil(r, rng, safety=16):
+    """Turn one BB84 run into a final secret key: error correction, then privacy amplification.
+    Final length = raw * (1 - h(QBER)) - leaked - safety (asymptotic BB84 bound with the real leak)."""
+    ka, kb = r["key_alice"], r["key_bob"]
+    kb_fixed, leaked, fixed, verified = reconcile(ka, kb, r["qber"], rng)
+    final = int(ka.size * (1 - binary_entropy(r["qber"]))) - leaked - safety
+    out = dict(raw=ka.size, leaked=leaked, fixed=fixed, residual=int((ka != kb_fixed).sum()),
+               final=max(final, 0), verified=verified, ok=final > 0 and verified)
+    if out["ok"]:
+        seed = int(rng.integers(2**31))  # announced in public; both sides build the same matrix
+        out["ka"] = privacy_amplification(ka, final, np.random.default_rng(seed))
+        out["kb"] = privacy_amplification(kb_fixed, final, np.random.default_rng(seed))
+    return out
+
+
 def relay_network(nodes, message, link_noise, eve_link=None, eve=1.0, sample=0.5, seed=None,
-                  ignore_alarm=False):
-    """Trusted-node chain nodes[0] -> ... -> nodes[-1]. Each link runs BB84.
+                  ignore_alarm=False, correct=True):
+    """Trusted-node chain nodes[0] -> ... -> nodes[-1]. Each link runs BB84 and, if correct=True,
+    error correction + privacy amplification on links that pass the QBER check.
     Every relay announces (key from left) XOR (key to right) in public; the receiver XORs
     these into its own key to recover the sender's key. Relays see keys, so they must be trusted."""
     msg = text_to_bits(message)
     L = msg.size
     links = []
     for i in range(len(nodes) - 1):
-        n = int(math.ceil(L / (0.5 * (1 - sample)) * 1.3)) + 64
+        n = int(math.ceil(L / (0.5 * (1 - sample)) * (2.0 if correct else 1.3))) + 256
         s = None if seed is None else seed + 101 * i
         while True:
             r = bb84(n, eve=eve if eve_link == i else 0.0, noise=link_noise[i], sample=sample, seed=s)
-            if r["key_alice"].size >= L:
+            post = None
+            if correct and not r["aborted"]:
+                post = distil(r, np.random.default_rng(None if s is None else s + 7))
+            if post is not None and post["ok"] and post["final"] >= L:
+                ka, kb = post["ka"], post["kb"]
+                break
+            if post is not None and post["final"] > 0 and not post["verified"] and n < 1_000_000:
+                n *= 2  # rare: an error slipped through correction; run the link again
+                s = None if s is None else s + 1
+                continue
+            no_key = post is None or not post["ok"]  # aborted, uncorrected, or too noisy to distil
+            if no_key and r["key_alice"].size >= L:
+                ka, kb = r["key_alice"], r["key_bob"]  # raw key: only used if the alarm is ignored
                 break
             n *= 2
-        links.append(dict(frm=nodes[i], to=nodes[i + 1], run=r,
-                          ka=r["key_alice"][:L], kb=r["key_bob"][:L]))
+        failed = r["aborted"] or (post is not None and not post["ok"])
+        links.append(dict(frm=nodes[i], to=nodes[i + 1], run=r, post=post, failed=failed,
+                          ka=ka[:L], kb=kb[:L]))
 
     announcements = [links[j - 1]["kb"] ^ links[j]["ka"] for j in range(1, len(links))]
     recv_key = links[-1]["kb"].copy()
     for ann in announcements:
         recv_key ^= ann
     send_key = links[0]["ka"]
-    ok = not any(l["run"]["aborted"] for l in links)
+    ok = not any(l["failed"] for l in links)
     cipher = otp(msg, send_key)
     delivered = ok or ignore_alarm
     out_bits = otp(cipher, recv_key) if delivered else None

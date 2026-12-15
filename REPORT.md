@@ -17,7 +17,8 @@
 | Public channel | Assumed authenticated. Only bases, check bits and relay XORs are announced |
 | Check sample | 50 % of the sifted bits are revealed to estimate the QBER, then discarded |
 | Abort rule | QBER > 11 % (BB84, B92, every relay link); CHSH S ≤ 2 (E91) |
-| Not simulated | Error correction, privacy amplification, finite-key security bounds, other attacks (photon-number splitting, collective attacks) |
+| Post-processing | Cascade-style BINARY error correction + random-matrix privacy amplification (§7), used in the network demo |
+| Not simulated | Finite-key security bounds, authentication of the public channel, other attacks (photon-number splitting, collective attacks) |
 | Randomness | NumPy PCG64 stands in for quantum randomness |
 
 **Separating noise from eavesdropping.** The QBER counts errors but cannot say who caused them. The study therefore measures them separately: sweeps over noise with Eve off, and sweeps over Eve with the noise off, plus the combined curves. In practice, the channel's own QBER is calibrated first, and any rise above that baseline is treated as an attack.
@@ -114,14 +115,35 @@
 
 **Evidence:** `results/relay_example.json` (Sender → Relay A → Relay B → Receiver).
 
-| Case | Link QBERs | Outcome |
+| Case (noise 0 / 3 % / 0) | Link QBERs | Outcome |
 |---|---|---|
-| Clean (noise 0 / 1 % / 0) | 0.000, 0.008, 0.000 | All links pass. 1 key bit differs, so 1 character is garbled |
-| Eve on link 2 | 0.000, **0.288**, 0.000 | Link 2 aborts, and **the message is not sent** |
+| Raw sifted key, no correction | 0.000, 0.023, 0.000 | All links pass, but 1 key bit differs, so the receiver reads "QKD re**h**ay test message" |
+| With error correction + privacy amplification | 0.000, 0.034, 0.000 | 0 key bits differ, and the message arrives exactly |
+| Eve on link 2 | 0.000, **0.258**, 0.000 | Link 2 aborts, and **the message is not sent** |
 
 **Interpretation and assumptions:**
 - **The relays see every key, so they must be trusted** (physically secure and honest). The public XOR announcements reveal nothing on their own, because they are one-time-padded.
-- One noisy link is enough to corrupt the message. That's why real systems add error correction and privacy amplification before using the key.
+- One noisy link is enough to corrupt the message unless the keys are first corrected (§7).
+
+## 7. Error correction and privacy amplification
+
+**Method.**
+- **Error correction:**
+  1. Both sides shuffle the key with the same public permutation and split it into blocks of size 0.73/QBER.
+  2. They compare block parities in public and binary-search each mismatched block to find and flip one wrong bit.
+  3. Four passes run with doubling block size, then shuffled clean-up passes until two in a row find nothing.
+  4. A 32-bit random-parity check verifies that the keys match.
+- **Privacy amplification:** multiply the key by a public random binary matrix (universal hashing). The final length is raw × (1 − h(QBER)) − leaked parity bits − 16.
+
+**Evidence:** `results/error_correction.csv` (8,000 photons × 30 runs per noise level).
+
+| Noise p | 0 | 1 % | 3 % | 5 % | 6 % | 7 % | 8 % |
+|---|---|---|---|---|---|---|---|
+| Keys identical after correction | 100 % | 100 % | 100 % | 100 % | 100 % | 37 % | 0 % |
+| Parity bits leaked / raw key | 0.04 | 0.13 | 0.31 | 0.49 | 0.55 | 0.64 | 0.70 |
+| Final secret key / raw key | 0.95 | 0.78 | 0.49 | 0.21 | 0.11 | 0.02 | 0 |
+
+**Interpretation:** every parity announced leaks one bit, and Eve may hold partial information on the rest, so the key must shrink. This simple BINARY method leaks more than full Cascade or LDPC codes. It yields a secure key up to about 6 % QBER, whereas efficient codes reach the 11 % limit. Above 6 %, the app reports "too noisy to distil a secure key" and blocks the message.
 
 ---
 
@@ -129,7 +151,7 @@
 
 1. The photons are ideal: no loss, no detector inefficiency, no multi-photon pulses, so photon-number-splitting attacks can't be shown.
 2. Only intercept-resend attacks are modelled.
-3. There is no error correction, privacy amplification or finite-key analysis. The "key" is the raw sifted key.
+3. The error correction is a simple BINARY/Cascade-style scheme, not full Cascade with backtracking, so it works only up to about 6 % QBER. Privacy amplification uses the asymptotic bound; there is no finite-key analysis. Tabs ①–④ show the raw sifted key.
 4. The 11 % threshold is the standard asymptotic BB84 figure. It is applied to B92 for simplicity; real B92 thresholds are lower.
 5. The randomness is pseudo-random (the simulation); the QRNG checks are basic, not a certification.
 

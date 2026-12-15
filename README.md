@@ -13,7 +13,7 @@ Quantum-Learn-A-Thon, final round.
 | ② QBER study | Channel noise vs intercept-resend Eve | QBER curves over repeated runs with error bars, the 11 % abort line, CSV download |
 | ③ B92 & E91 | Two-state protocol; entangled pairs with a CHSH Bell test | Kept-bit rate, QBER, S = 2.83 (quantum) vs ≤ 2 (Eve), comparison with BB84 |
 | ④ QRNG | Quantum random bits | Monobit, runs, chi-square and serial-correlation checks; a tilted source shows the checks catching bias |
-| ⑤ Secure network | Trusted-node relay + one-time-pad encryption | **Any scenario**: type the sender, receiver, relays and message, set noise per link, and put Eve on any link |
+| ⑤ Secure network | Trusted-node relay + error correction + privacy amplification + one-time-pad encryption | **Any scenario**: type the sender, receiver, relays and message, set noise per link, and put Eve on any link |
 | 📋 Record | Assumptions, simulator versions, run record | Download the current parameters and results as JSON |
 
 **Using a scenario given on the spot:** open tab ⑤. Type the scenario's sender and receiver, list the relays in between (comma separated) and type the message. Then set each link's noise and choose where the attacker sits. The app shows the network, the QBER per link and the key forwarding, and either delivers or blocks the message.
@@ -28,8 +28,9 @@ streamlit run streamlit_app.py
 ## Reproduce the results and checks
 
 ```bash
-python test_qkd.py     # 8 reference tests (ideal BB84, Eve = 25 %, noise = p, B92 = 25 % kept,
-                       # E91 S = 2.83 -> 1.41, PennyLane cross-check, QRNG bias caught, relay + OTP)
+python test_qkd.py     # 9 reference tests (ideal BB84, Eve = 25 %, noise = p, B92 = 25 % kept,
+                       # E91 S = 2.83 -> 1.41, PennyLane cross-check, QRNG bias caught, relay + OTP,
+                       # error correction + privacy amplification)
 python run_study.py    # writes results/*.csv, results/*.json and results/qber_study.png
 ```
 
@@ -39,7 +40,7 @@ python run_study.py    # writes results/*.csv, results/*.json and results/qber_s
 
 | File | Purpose |
 |---|---|
-| `qkd.py` | The simulator: `bb84`, `b92`, `e91`, `qrng`, `randomness_tests`, `relay_network`, `otp`, `qber_sweep` |
+| `qkd.py` | The simulator: `bb84`, `b92`, `e91`, `qrng`, `randomness_tests`, `reconcile`, `privacy_amplification`, `distil`, `relay_network`, `otp`, `qber_sweep` |
 | `streamlit_app.py` | The interactive app |
 | `test_qkd.py` | Reference test cases |
 | `run_study.py` | The repeated-run study behind every number in the report |
@@ -53,4 +54,5 @@ python run_study.py    # writes results/*.csv, results/*.json and results/qber_s
 - **Noise:** QBER ≈ p for BB84 and E91; B92 crosses the 11 % limit already at p ≈ 0.06.
 - **E91:** CHSH **S = 2.82 ± 0.03** with no Eve and **1.41 ± 0.05** with Eve, below the classical bound of 2.
 - **QRNG:** a fair source passes all four checks; a 2° source tilt fails three of them.
-- **Relay:** Eve on any link pushes that link's QBER to about 29 %, so the message is blocked.
+- **Relay:** Eve on any link pushes that link's QBER to about 26 %, so the message is blocked.
+- **Error correction + privacy amplification:** with 3 % noise the raw key garbles the message, while the corrected key delivers it exactly. A secure key is distilled up to about 6 % QBER.

@@ -69,13 +69,30 @@ pd.DataFrame(dict(alice_bit=r["a_bits"], alice_basis=qkd.BASIS_NAME[r["a_bases"]
                   bob_basis=qkd.BASIS_NAME[r["b_bases"]], bob_bit=r["b_bits"], bases_match=r["match"])
              ).to_csv(OUT / "bb84_sample_run.csv", index_label="position")
 
+# 5b. Error correction + privacy amplification vs noise (BB84, 8000 photons)
+ecrows = []
+for p in [0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08]:
+    posts = [qkd.distil(qkd.bb84(8000, noise=p, seed=SEED + k), np.random.default_rng(SEED + k))
+             for k in range(REPEATS)]
+    ecrows.append(dict(noise=p, success_rate=float(np.mean([d["ok"] for d in posts])),
+                       errors_fixed=float(np.mean([d["fixed"] for d in posts])),
+                       residual_errors=float(np.mean([d["residual"] for d in posts])),
+                       leaked_over_raw=float(np.mean([d["leaked"] / d["raw"] for d in posts])),
+                       final_over_raw=float(np.mean([d["final"] / d["raw"] for d in posts]))))
+ec_df = pd.DataFrame(ecrows)
+ec_df.to_csv(OUT / "error_correction.csv", index=False)
+
 # 6. Trusted-node example
-net = qkd.relay_network(["Sender", "Relay A", "Relay B", "Receiver"], "QKD relay test message", [0.0, 0.01, 0.0],
+net_raw = qkd.relay_network(["Sender", "Relay A", "Relay B", "Receiver"], "QKD relay test message",
+                            [0.0, 0.03, 0.0], seed=SEED, correct=False)
+net = qkd.relay_network(["Sender", "Relay A", "Relay B", "Receiver"], "QKD relay test message", [0.0, 0.03, 0.0],
                         seed=SEED)
 net_eve = qkd.relay_network(["Sender", "Relay A", "Relay B", "Receiver"], "QKD relay test message",
-                            [0.0, 0.01, 0.0], eve_link=1, seed=SEED)
+                            [0.0, 0.03, 0.0], eve_link=1, seed=SEED)
 (OUT / "relay_example.json").write_text(json.dumps(dict(
-    clean=dict(link_qber=[l["run"]["qber"] for l in net["links"]], ok=net["ok"], key_errors=net["key_errors"],
+    raw_key_no_correction=dict(link_qber=[l["run"]["qber"] for l in net_raw["links"]], ok=net_raw["ok"],
+                               key_errors=net_raw["key_errors"], received=net_raw["received"]),
+    with_correction=dict(link_qber=[l["run"]["qber"] for l in net["links"]], ok=net["ok"], key_errors=net["key_errors"],
                received=net["received"]),
     eve_on_link_2=dict(link_qber=[l["run"]["qber"] for l in net_eve["links"]], ok=net_eve["ok"],
                        delivered=net_eve["delivered"])), indent=2))
@@ -111,4 +128,5 @@ fig.savefig(OUT / "qber_study.png", dpi=150)
 print(comp_df.round(4).to_string(index=False))
 print(eve_df.round(4).to_string(index=False))
 print(qrng_df[["tilt_deg", "test", "p_value", "passed"]].round(4).to_string(index=False))
+print(ec_df.round(3).to_string(index=False))
 print(open(OUT / "relay_example.json").read())

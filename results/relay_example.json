@@ -1,18 +1,28 @@
 {
-  "clean": {
+  "raw_key_no_correction": {
     "link_qber": [
       0.0,
-      0.00823045267489712,
+      0.02280130293159609,
       0.0
     ],
     "ok": true,
     "key_errors": 1,
-    "received": "QKD relay test\ufffdmessage"
+    "received": "QKD rehay test message"
+  },
+  "with_correction": {
+    "link_qber": [
+      0.0,
+      0.03375,
+      0.0
+    ],
+    "ok": true,
+    "key_errors": 0,
+    "received": "QKD relay test message"
   },
   "eve_on_link_2": {
     "link_qber": [
       0.0,
-      0.2880658436213992,
+      0.26744186046511625,
       0.0
     ],
     "ok": false,

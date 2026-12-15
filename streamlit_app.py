@@ -276,19 +276,28 @@ with tabs[4]:
     ncols = st.columns(len(link_names))
     link_noise = [ncols[i].slider(link_names[i], 0.0, 0.15, 0.0, 0.01, key=f"ln{i}")
                   for i in range(len(link_names))]
-    c1, c2, c3 = st.columns(3)
+    c1, c2, c3, c4 = st.columns(4)
     eve_choice = c1.selectbox("Attacker (Eve) on link", ["none"] + link_names)
     eve_frac = c2.slider("Eve taps this fraction  ", 0.0, 1.0, 1.0, 0.25)
-    ignore = c3.checkbox("Ignore the QBER alarm (unsafe, to see what happens)")
+    correct = c3.checkbox("Error correction + privacy amplification", True,
+                          help="Fix the bits noise flipped, then shrink the key so Eve's partial knowledge is useless.")
+    ignore = c4.checkbox("Ignore the alarm (unsafe, to see what happens)")
     eve_link = None if eve_choice == "none" else link_names.index(eve_choice)
 
     net = qkd.relay_network(nodes, message or " ", link_noise, eve_link, eve_frac, seed=int(seed),
-                            ignore_alarm=ignore)
+                            ignore_alarm=ignore, correct=correct)
+
+    def link_status(l):
+        if l["run"]["aborted"]:
+            return "🚨 QBER above 11 %: aborted"
+        if l["post"] is not None and not l["post"]["ok"]:
+            return "⚠️ too noisy to distil a secure key"
+        return "✅ key OK"
 
     dot = ["digraph{rankdir=LR; node[shape=box style=rounded fontname=Helvetica];"]
     for i, l in enumerate(net["links"]):
         rr_ = l["run"]
-        color = "red" if rr_["aborted"] else "darkgreen"
+        color = "red" if l["failed"] else "darkgreen"
         lab = f"QBER {rr_['qber']:.1%}" + ("\\n👁 Eve" if eve_link == i else "")
         dot.append(f'"{l["frm"]}"->"{l["to"]}"[label="{lab}" color={color} fontcolor={color}];')
     dot.append("}")
@@ -297,8 +306,24 @@ with tabs[4]:
     st.dataframe(pd.DataFrame([{
         "Link": f"{l['frm']} → {l['to']}", "Photons": l["run"]["n"], "Sifted": l["run"]["sifted"],
         "Checked": l["run"]["check"].size, "QBER": f"{l['run']['qber']:.1%}",
-        "Status": "🚨 aborted" if l["run"]["aborted"] else "✅ key OK",
+        "Raw key": l["run"]["key_alice"].size,
+        "Errors fixed": l["post"]["fixed"] if l["post"] else "–",
+        "Parity bits leaked": l["post"]["leaked"] if l["post"] else "–",
+        "Final secret key": l["post"]["final"] if l["post"] else "–",
+        "Status": link_status(l),
     } for l in net["links"]]), hide_index=True, width="stretch")
+    with st.expander("What do error correction and privacy amplification do?"):
+        st.markdown(
+            "**Error correction (Cascade-style).** Noise flips a few bits, so Alice's and Bob's keys differ slightly. "
+            "Both shuffle their keys the same way, cut them into blocks and compare each block's **parity** "
+            "(odd/even number of 1s) in public. A block with different parity holds an error; halving it again and "
+            "again finds the wrong bit, and Bob flips it. Repeated with new shuffles until nothing is found; a final "
+            "random-parity check confirms both keys are identical.\n\n"
+            "**Privacy amplification.** Every parity said aloud leaks one bit to Eve, and Eve may know a little "
+            "from tapping. So both multiply the key by the same public random 0/1 matrix, giving a **shorter** key: "
+            "final length = raw × (1 − h(QBER)) − leaked bits − 16. Eve's partial knowledge does not survive the mixing.\n\n"
+            "This simple method works up to about 6 % QBER; real systems (full Cascade, LDPC codes) reach 11 %."
+        )
 
     if relays:
         st.markdown(
@@ -319,16 +344,15 @@ with tabs[4]:
     )
     st.caption("Ciphertext (hex): " + np.packbits(net["cipher"].astype(np.uint8)).tobytes().hex())
     if not net["ok"] and not ignore:
-        st.error("🚨 A link failed its QBER check, so no key was agreed and **the message was not sent**.")
+        st.error("🚨 A link failed (spy detected or too noisy), so no key was agreed and **the message was not sent**.")
     elif not net["ok"]:
         st.warning("The alarm was ignored. The receiver decrypts with a damaged key:")
         st.code(net["received"])
     elif net["received"] == message:
         st.success(f"✅ {nodes[-1]} decrypted: “{net['received']}”")
     else:
-        st.warning("All links passed, but low noise still left a few key bits different, so parts of the "
-                   "message are garbled. Real systems run **error correction** and **privacy amplification** "
-                   "before use (not simulated here).")
+        st.warning("All links passed, but noise left a few key bits different, so parts of the message are "
+                   "garbled. Turn on **error correction + privacy amplification** to fix this.")
         st.code(net["received"])
 
 # ---------------------------------------------------------------- 6. record
@@ -345,7 +369,10 @@ with tabs[5]:
 - **Eve:** intercept-resend with a random ➕/✖️ filter on a chosen fraction of photons
   (E91: she measures the pair at 0° or 45°). Other attacks (photon-number splitting, collective) are not modelled.
 - **Abort rule:** QBER above {qkd.QBER_LIMIT:.0%} (BB84, B92, relay links); CHSH S ≤ 2 (E91).
-- **Not simulated:** error correction, privacy amplification, authentication of the public channel.
+- **Post-processing (network tab):** Cascade-style BINARY error correction with shuffled passes and a
+  32-bit random-parity verification; privacy amplification by a public random binary matrix
+  (universal hashing), final length = raw·(1 − h(QBER)) − leaked − 16 (asymptotic bound, no finite-key analysis).
+- **Not simulated:** authentication of the public channel, finite-key security proofs.
 - **Key use:** one-time pad (XOR). The key is as long as the message and used once.
 - **Randomness:** NumPy PCG64 pseudo-random generator stands in for quantum randomness.
 """)
