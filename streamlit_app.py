@@ -9,6 +9,7 @@ import pandas as pd
 import scipy
 import streamlit as st
 
+import netsim
 import qkd
 
 st.set_page_config(page_title="QKD Lab", page_icon=":material/key:", layout="wide")
@@ -469,14 +470,9 @@ with tabs[4]:
             return "Too noisy to distil a secure key"
         return "Key OK"
 
-    dot = ["digraph{rankdir=LR; bgcolor=transparent; node[shape=box style=\"rounded,filled\" fillcolor=white color=\"#3BA7F2\" fontcolor=\"#0A2540\" fontname=Helvetica penwidth=1.5]; edge[penwidth=2 fontname=Helvetica fontsize=10];"]
-    for i, l in enumerate(net["links"]):
-        rr_ = l["run"]
-        color = '"#C2362F"' if l["failed"] else '"#0B3D91"'
-        lab = f"QBER {rr_['qber']:.1%}" + ("\\nEve listening" if eve_link == i else "")
-        dot.append(f'"{l["frm"]}"->"{l["to"]}"[label="{lab}" color={color} fontcolor={color}];')
-    dot.append("}")
-    st.graphviz_chart("".join(dot))
+    st.markdown("**Watch the run** (built from this exact run: change any input above and it replays)")
+    st.iframe(netsim.network_html(net, [link_status(l) for l in net["links"]], message or " ", eve_link,
+                                  correct, ignore))
 
     st.dataframe(pd.DataFrame([{
         "Link": f"{l['frm']} → {l['to']}", "Status": link_status(l), "Photons": l["run"]["n"], "Sifted": l["run"]["sifted"],
