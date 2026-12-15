@@ -11,9 +11,64 @@ import streamlit as st
 
 import qkd
 
-st.set_page_config(page_title="QKD Lab", page_icon="🔐", layout="wide")
+st.set_page_config(page_title="QKD Lab", page_icon=":material/key:", layout="wide")
 
-BASIS = {0: "➕", 1: "✖️"}
+# Ocean Breeze palette (see .streamlit/config.toml)
+NAVY, SKY, AQUA, MIST = "#0B3D91", "#3BA7F2", "#7FE7D6", "#E8F6FF"
+INK, MUTED, LINE, DANGER, OK = "#0A2540", "#4A6283", "#C5E2F5", "#C2362F", "#0F7B6C"
+
+BASIS = {0: "+", 1: "×"}
+
+plt.rcParams.update({
+    "figure.facecolor": "white", "axes.facecolor": "white", "axes.edgecolor": LINE,
+    "axes.labelcolor": INK, "axes.titlecolor": INK, "axes.titleweight": "bold", "axes.titlesize": 11,
+    "xtick.color": MUTED, "ytick.color": MUTED, "axes.grid": True, "grid.color": "#E3F0FA",
+    "axes.spines.top": False, "axes.spines.right": False, "legend.frameon": False, "font.size": 9,
+})
+
+st.markdown(f"""
+<style>
+::selection {{ background: {AQUA}; color: {INK}; }}
+* {{ scrollbar-color: #9CCBEA transparent; }}
+:focus-visible {{ outline: 2px solid {SKY} !important; outline-offset: 2px; }}
+.block-container {{ padding-top: 2rem; max-width: 1280px; }}
+h3 {{ margin-top: .4rem; letter-spacing: -0.01em; }}
+
+.hero {{ background: {NAVY}; color: #fff; border-radius: 22px; padding: 28px 32px 24px;
+        box-shadow: 0 10px 30px -12px rgba(11,61,145,.45); margin-bottom: 1.2rem; }}
+.hero h1 {{ color: #fff; font-size: 2.4rem; font-weight: 800; letter-spacing: -0.03em; margin: 0; padding: 0; line-height: 1.1; }}
+.hero p.lead {{ color: #CFE8FB; font-size: 1.05rem; margin: .5rem 0 1.1rem; max-width: 62ch; }}
+.hero .tag {{ display: inline-block; background: rgba(127,231,214,.16); color: {AQUA}; border: 1px solid rgba(127,231,214,.45);
+             border-radius: 999px; padding: 3px 12px; font-size: .78rem; font-weight: 600; }}
+.flow {{ display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 1.1rem; }}
+.flow span.step {{ white-space: nowrap; background: rgba(255,255,255,.10); border: 1px solid rgba(255,255,255,.22); color: #fff;
+                  border-radius: 10px; padding: 5px 10px; font-size: .78rem; font-weight: 600; }}
+.flow span.step.key {{ background: {AQUA}; color: {INK}; border-color: {AQUA}; }}
+.flow span.arrow {{ color: {SKY}; font-weight: 700; }}
+
+.stTabs [role="tablist"] {{ gap: 4px; background: #fff; padding: 6px; border-radius: 14px; width: fit-content; max-width: 100%;
+                            border: 1px solid {LINE}; box-shadow: 0 2px 8px -4px rgba(11,61,145,.15); }}
+.stTabs [data-testid="stTab"] {{ border-radius: 10px; padding: 8px 16px; transition: background .2s ease-out; }}
+.stTabs [data-testid="stTab"]:hover {{ background: {MIST}; }}
+.stTabs [data-testid="stTab"][aria-selected="true"] {{ background: {NAVY}; }}
+.stTabs [data-testid="stTab"][aria-selected="true"] * {{ color: #fff !important; }}
+
+[data-testid="stMetric"] {{ background: #fff; border: 1px solid {LINE}; border-radius: 14px; padding: 12px 16px;
+                           box-shadow: 0 2px 10px -6px rgba(11,61,145,.25); }}
+[data-testid="stMetricLabel"] p {{ color: {MUTED}; font-weight: 600; }}
+[data-testid="stMetricValue"] {{ color: {NAVY}; font-variant-numeric: tabular-nums; }}
+[data-testid="stMain"] [data-testid="stExpander"] details {{ background: #fff; border-radius: 12px; }}
+[data-testid="stSidebar"] [data-testid="stExpander"] details {{ background: #12489F; border-color: #2C5BAA; }}
+[data-testid="stImage"] img {{ border-radius: 10px; }}
+
+[data-testid="stSidebar"] h2 {{ color: #fff; }}
+table.photons {{ width: 100%; border-collapse: separate; border-spacing: 6px; margin: 0 -6px; }}
+table.photons th {{ color: #9FC9F2; font-size: .72rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; text-align: center; }}
+table.photons td {{ background: #12489F; border-radius: 10px; text-align: center; padding: 8px 0;
+                    font-family: 'JetBrains Mono', monospace; font-size: 1.25rem; color: {AQUA}; }}
+table.photons td.basis {{ color: #fff; font-family: inherit; font-size: 1.1rem; font-weight: 700; background: transparent; }}
+</style>
+""", unsafe_allow_html=True)
 
 
 def bits_str(bits, limit=64):
@@ -23,32 +78,41 @@ def bits_str(bits, limit=64):
 
 def verdict(qber, aborted):
     if aborted:
-        st.error(f"🚨 QBER = {qber:.1%} is above the {qkd.QBER_LIMIT:.0%} limit: someone (or something) "
-                 "disturbed the photons. The key is thrown away.")
+        st.error(f"**QBER {qber:.1%} is above the {qkd.QBER_LIMIT:.0%} limit.** Someone (or something) "
+                 "disturbed the photons, so the key is thrown away.", icon=":material/gpp_bad:")
     else:
-        st.success(f"✅ QBER = {qber:.1%} is below the {qkd.QBER_LIMIT:.0%} limit: the key is accepted.")
+        st.success(f"**QBER {qber:.1%} is below the {qkd.QBER_LIMIT:.0%} limit.** The key is accepted.",
+                   icon=":material/verified_user:")
 
 
 # ---------------------------------------------------------------- header
-st.title("🔐 QKD Lab: making a secret key with quantum physics")
-st.caption("**Simulation** (NumPy Born-rule model), not a hardware or optical experiment. "
-           "Every run is reproducible from its seed.")
-st.markdown(
-    "**Flow:** Alice prepares photons → channel (noise, possible Eve) → Bob measures → "
-    "bases compared in public → **sifting** → **QBER check** → shared key → message encrypted with the key"
-)
+_steps = ["Alice prepares", "Channel + Eve?", "Bob measures", "Compare bases", "Sift", "QBER check",
+          "Shared key", "Encrypt"]
+_flow = '<span class="arrow">→</span>'.join(
+    f'<span class="step{" key" if s_ == "Shared key" else ""}">{s_}</span>' for s_ in _steps)
+st.markdown(f"""
+<div class="hero">
+  <h1>QKD Lab</h1>
+  <p class="lead">Make a secret key with quantum physics, catch the eavesdropper, and use the key to send a real message.</p>
+  <span class="tag">Simulation · NumPy Born-rule model · every run reproducible from its seed</span>
+  <div class="flow">{_flow}</div>
+</div>
+""", unsafe_allow_html=True)
 
 with st.sidebar:
     st.header("Run settings")
     seed = st.number_input("Random seed", 0, 10_000, 7, help="Same seed = same result, so runs can be repeated.")
     st.divider()
     st.markdown("**The 4 photons**")
-    st.markdown("| basis | bit 0 | bit 1 |\n|---|---|---|\n| ➕ | `|` | `—` |\n| ✖️ | `/` | `\\` |")
+    st.markdown(
+        '<table class="photons"><tr><th>basis</th><th>bit 0</th><th>bit 1</th></tr>'
+        '<tr><td class="basis">+</td><td>|</td><td>—</td></tr>'
+        '<tr><td class="basis">×</td><td>/</td><td>\\</td></tr></table>', unsafe_allow_html=True)
     st.markdown("Right filter → exact bit. Wrong filter → 50/50 coin toss **and the photon changes**.")
     st.divider()
     with st.expander("Glossary"):
         st.markdown(
-            "- **Basis**: which pair of directions is used, ➕ (| —) or ✖️ (/ \\).\n"
+            "- **Basis**: which pair of directions is used, + (| —) or × (/ \\).\n"
             "- **Sifting**: keep only positions where Alice's and Bob's bases matched.\n"
             "- **QBER**: quantum bit error rate = wrong bits ÷ compared bits.\n"
             "- **Intercept-resend**: Eve measures each photon and sends a new one.\n"
@@ -57,8 +121,8 @@ with st.sidebar:
             "- **Trusted node**: a relay that sees the key and passes it on; it must be trusted."
         )
 
-tabs = st.tabs(["① BB84", "② Eve & noise: QBER study", "③ B92 & E91", "④ Quantum randomness",
-                "⑤ Secure network (any scenario)", "📋 Assumptions & record"])
+tabs = st.tabs([":material/key: BB84", ":material/monitoring: QBER study", ":material/hub: B92 & E91",
+                ":material/casino: Randomness", ":material/lan: Secure network", ":material/fact_check: Record"])
 
 # ---------------------------------------------------------------- 1. BB84
 with tabs[0]:
@@ -73,7 +137,7 @@ with tabs[0]:
 
     role = np.full(n, "dropped (bases differ)", dtype=object)
     role[r["check"]] = "checked in public"
-    role[r["keep"]] = "🔑 key"
+    role[r["keep"]] = "key"
     df = pd.DataFrame({
         "#": np.arange(1, n + 1),
         "Alice bit": r["a_bits"],
@@ -81,19 +145,19 @@ with tabs[0]:
         "Photon sent": qkd.photon_symbol(r["sent"]),
         "Eve filter": [BASIS[b] if t else "" for b, t in zip(r["e_bases"], r["tapped"])],
         "Photon after Eve": [s if t else "" for s, t in zip(qkd.photon_symbol(r["after_eve"]), r["tapped"])],
-        "Noise flip": ["⚡" if f else "" for f in r["flipped"]],
+        "Noise flip": ["flipped" if f else "" for f in r["flipped"]],
         "Bob basis": [BASIS[b] for b in r["b_bases"]],
         "Bob bit": r["b_bits"],
-        "Bases match": ["✅" if m else "❌" for m in r["match"]],
+        "Bases match": ["yes" if m else "no" for m in r["match"]],
         "Use": role,
-        "Error": ["❗" if (m and e) else "" for m, e in zip(r["match"], r["err"])],
+        "Error": ["error" if (m and e) else "" for m, e in zip(r["match"], r["err"])],
     })
 
     def shade(row):
         if row["Use"].startswith("dropped"):
             return ["color: #999"] * len(row)
         if row["Error"]:
-            return ["background-color: #ffd9d9"] * len(row)
+            return [f"background-color: #FDE8E7; color: {DANGER}"] * len(row)
         return [""] * len(row)
 
     st.dataframe(df.style.apply(shade, axis=1), hide_index=True, width="stretch",
@@ -109,7 +173,7 @@ with tabs[0]:
     if r["check"].size < 30:
         st.caption(f"Only {r['check'].size} bits were checked. With so few, Eve can slip through by luck "
                    f"(chance (3/4)^{r['check'].size} = {0.75 ** r['check'].size:.1%} if she taps everything). "
-                   "Real links check thousands of bits; see tab ②.")
+                   "Real links check thousands of bits; see the QBER study tab.")
     st.markdown(f"**Alice's key:** `{bits_str(r['key_alice'])}`  \n**Bob's key:** `{bits_str(r['key_bob'])}`")
     if eve > 0:
         st.info(f"Eve learned {r['eve_info']:.0%} of the key bits (she guessed the right filter there). "
@@ -147,17 +211,17 @@ with tabs[1]:
 
     noise_df, eve_df = sweep(sn, reps, pmax, int(seed))
     fig, ax = plt.subplots(1, 2, figsize=(11, 3.8))
-    for e, lab, col in [(0.0, "noise only", "#2b6cb0"), (1.0, "noise + Eve (all photons)", "#c53030")]:
+    for e, lab, col in [(0.0, "noise only", SKY), (1.0, "noise + Eve (all photons)", DANGER)]:
         d = noise_df[noise_df.eve == e]
         ax[0].errorbar(d.noise, d.qber_mean, yerr=d.qber_std, marker="o", capsize=3, label=lab, color=col)
-    ax[0].plot([0, pmax], [0, pmax], ":", color="gray", label="QBER = p")
-    ax[0].axhline(qkd.QBER_LIMIT, ls="--", color="k", lw=1, label="11 % abort limit")
+    ax[0].plot([0, pmax], [0, pmax], ":", color=MUTED, label="QBER = p")
+    ax[0].axhline(qkd.QBER_LIMIT, ls="--", color=NAVY, lw=1.2, label="11 % abort limit")
     ax[0].set(xlabel="channel flip probability p", ylabel="QBER", title="QBER vs channel noise")
     ax[0].legend(fontsize=8)
     ax[1].errorbar(eve_df.eve_fraction, eve_df.qber_mean, yerr=eve_df.qber_std, marker="o", capsize=3,
-                   color="#c53030", label="measured")
-    ax[1].plot([0, 1], [0, 0.25], ":", color="gray", label="theory: fraction / 4")
-    ax[1].axhline(qkd.QBER_LIMIT, ls="--", color="k", lw=1)
+                   color=DANGER, label="measured")
+    ax[1].plot([0, 1], [0, 0.25], ":", color=MUTED, label="theory: fraction / 4")
+    ax[1].axhline(qkd.QBER_LIMIT, ls="--", color=NAVY, lw=1.2)
     ax[1].set(xlabel="fraction of photons Eve taps", ylabel="QBER", title="QBER vs eavesdropping (no noise)")
     ax[1].legend(fontsize=8)
     fig.tight_layout()
@@ -177,7 +241,7 @@ with tabs[1]:
     cc2.download_button("Download Eve study (CSV)", eve_df.to_csv(index=False), "qber_vs_eve.csv")
 
     st.divider()
-    st.subheader("🔍 Who caused the errors: noise or a spy?")
+    st.subheader("Who caused the errors: noise or a spy?")
     st.markdown(
         "A single QBER number cannot say *why* bits are wrong: noise and Eve both make random errors. "
         "So the link is first **calibrated** (its normal QBER measured with no attacker), and every new run is "
@@ -202,14 +266,14 @@ with tabs[1]:
     g3.metric("p-value (noise alone)", f"{diag['p_value']:.2g}")
     g4.metric("Estimated Eve tapping", f"{diag['eve_estimate']:.0%}" if diag["suspect"] else "–")
     if diag["suspect"]:
-        st.error(f"🕵️ **Suspected eavesdropper.** {diag['errors']} errors in {diag['checked']} checked bits is far more "
+        st.error(f"**Suspected eavesdropper.** {diag['errors']} errors in {diag['checked']} checked bits is far more "
                  f"than this wire's usual {diag['baseline']:.1%} can explain. About {diag['eve_estimate']:.0%} of the "
-                 "photons look intercepted. Link blocked.")
+                 "photons look intercepted. Link blocked.", icon=":material/visibility:")
     elif diag["qber"] > qkd.QBER_LIMIT:
-        st.warning("🔧 **Channel too noisy.** The errors match this wire's usual noise (no sign of a spy), "
-                   "but there are too many to make a secure key. Fix or replace the link.")
+        st.warning("**Channel too noisy.** The errors match this wire's usual noise (no sign of a spy), "
+                   "but there are too many to make a secure key. Fix or replace the link.", icon=":material/build:")
     else:
-        st.success("✅ **Normal channel noise.** The errors are what this wire usually produces.")
+        st.success("**Normal channel noise.** The errors are what this wire usually produces.", icon=":material/verified_user:")
 
     @st.cache_data
     def detection_curve(noise, n, seed, repeats=40):
@@ -224,8 +288,8 @@ with tabs[1]:
 
     det = detection_curve(dn, dph, int(seed))
     fig, ax = plt.subplots(figsize=(8, 3))
-    ax.plot(det.eve_fraction, det.flagged_as_spy, "o-", color="#c53030", label="flagged by baseline test")
-    ax.plot(det.eve_fraction, det.qber_over_11, "s--", color="gray", label="caught by 11 % rule alone")
+    ax.plot(det.eve_fraction, det.flagged_as_spy, "o-", color=DANGER, label="flagged by baseline test")
+    ax.plot(det.eve_fraction, det.qber_over_11, "s--", color=MUTED, label="caught by 11 % rule alone")
     ax.set(xlabel="fraction of photons Eve taps", ylabel="share of 40 runs", ylim=(-0.05, 1.05),
            title=f"Detection power on a wire with {dn:.0%} usual noise ({dph} photons)")
     ax.legend(fontsize=8)
@@ -265,15 +329,15 @@ with tabs[2]:
         k3.metric("CHSH S", f"{e['S']:.2f}", "quantum" if not e["aborted"] else "≤ 2: classical", delta_arrow="off",
                   delta_color="normal" if not e["aborted"] else "inverse")
         if e["aborted"]:
-            st.error("🚨 S ≤ 2: the pairs are no longer entangled. Someone measured them. Key discarded.")
+            st.error("**S ≤ 2:** the pairs are no longer entangled. Someone measured them, so the key is discarded.", icon=":material/gpp_bad:")
         else:
-            st.success("✅ S > 2: the pairs are still entangled, so nobody looked. Key accepted.")
+            st.success("**S > 2:** the pairs are still entangled, so nobody looked. The key is accepted.", icon=":material/verified_user:")
         fig, ax = plt.subplots(figsize=(5.5, 1.3))
-        ax.barh([0], [e["S"]], color="#6b46c1" if not e["aborted"] else "#c53030")
-        ax.axvline(2, color="k", ls="--", lw=1)
-        ax.axvline(2 * np.sqrt(2), color="gray", ls=":", lw=1)
+        ax.barh([0], [e["S"]], color=NAVY if not e["aborted"] else DANGER, height=0.5)
+        ax.axvline(2, color=INK, ls="--", lw=1)
+        ax.axvline(2 * np.sqrt(2), color=SKY, ls=":", lw=1.5)
         ax.text(2.02, 0.3, "classical limit 2", fontsize=8)
-        ax.text(2.6, -0.45, "quantum max 2.83", fontsize=8, color="gray")
+        ax.text(2.6, -0.45, "quantum max 2.83", fontsize=8, color=MUTED)
         ax.set(xlim=(0, 3), yticks=[])
         st.pyplot(fig)
 
@@ -299,19 +363,23 @@ with tabs[2]:
 # ---------------------------------------------------------------- 4. QRNG
 with tabs[3]:
     st.subheader("Quantum random number generator")
-    st.markdown("Prepare `/` and measure with the ➕ filter: the answer is a perfect 50/50 coin toss. "
+    st.markdown("Prepare `/` and measure with the + filter: the answer is a perfect 50/50 coin toss. "
                 "Tilt the source to see the statistical checks catch a biased generator.")
     c1, c2 = st.columns(2)
     qn = c1.select_slider("Bits", [1024, 4096, 16384, 65536], 16384)
     tilt = c2.slider("Source tilt (deg), 0 = fair", 0.0, 15.0, 0.0, 0.5)
     bits = qkd.qrng(qn, tilt=tilt, seed=int(seed))
     tests = pd.DataFrame(qkd.randomness_tests(bits))
-    tests["result"] = np.where(tests.passed, "✅ pass", "❌ fail")
+    tests["result"] = np.where(tests.passed, "pass", "fail")
     l, rr = st.columns([1, 2])
     side = 64
-    l.image(bits[: side * side].reshape(-1, side).astype(np.uint8) * 255, width=256,
-            caption="first 4096 bits (white = 1)", clamp=True)
-    rr.dataframe(tests[["test", "statistic", "p_value", "result"]], hide_index=True, width="stretch",
+    grid = bits[: side * side].reshape(-1, side)
+    pal = np.array([[11, 61, 145], [127, 231, 214]], dtype=np.uint8)  # 0 = navy, 1 = aqua
+    l.image(pal[grid], width=256,
+            caption="first 4096 bits (aqua = 1, navy = 0)")
+    rr.dataframe(tests[["test", "statistic", "p_value", "result"]].style.map(
+        lambda v: f"color: {OK}; font-weight: 600" if v == "pass" else f"color: {DANGER}; font-weight: 600",
+        subset=["result"]), hide_index=True, width="stretch",
                  column_config={"p_value": st.column_config.NumberColumn(format="%.4f")})
     rr.caption("Pass if p ≥ 0.01. These are basic checks, not a full NIST SP 800-22 certification. "
                "In this simulation the randomness comes from NumPy's generator; on real hardware it "
@@ -326,7 +394,7 @@ with tabs[4]:
     c1, c2, c3 = st.columns(3)
     sender = c1.text_input("Sender", "Alice")
     receiver = c2.text_input("Receiver", "Bob")
-    relays_txt = c3.text_input("Relays in between (comma separated, may be empty)", "Relay 1")
+    relays_txt = c3.text_input("Relays in between", "Relay 1", help="Comma separated, e.g. Relay A, Relay B. Leave empty for a direct link.")
     message = st.text_area("Secret message", "Meet at gate 3 at 09:00.", max_chars=500)
     relays = [s.strip() for s in relays_txt.split(",") if s.strip()]
     nodes = [sender.strip() or "Sender"] + relays + [receiver.strip() or "Receiver"]
@@ -339,9 +407,9 @@ with tabs[4]:
     c1, c2, c3, c4 = st.columns(4)
     eve_choice = c1.selectbox("Attacker (Eve) on link", ["none"] + link_names)
     eve_frac = c2.slider("Eve taps this fraction  ", 0.0, 1.0, 1.0, 0.25)
-    correct = c3.checkbox("Error correction + privacy amplification", True,
+    correct = c3.checkbox("Error correction", True,
                           help="Fix the bits noise flipped, then shrink the key so Eve's partial knowledge is useless.")
-    ignore = c4.checkbox("Ignore the alarm (unsafe, to see what happens)")
+    ignore = c4.checkbox("Ignore the alarm", help="Unsafe: deliver the message even when a link fails, to see what happens.")
     eve_link = None if eve_choice == "none" else link_names.index(eve_choice)
 
     @st.cache_data
@@ -354,32 +422,34 @@ with tabs[4]:
 
     def link_status(l):
         if l["diag"]["suspect"]:
-            return f"🕵️ suspected spy (~{l['diag']['eve_estimate']:.0%} tapped): blocked"
+            return f"Spy suspected (~{l['diag']['eve_estimate']:.0%} tapped): blocked"
         if l["run"]["aborted"]:
-            return "🔧 too noisy (QBER > 11 %, matches usual noise)"
+            return "Too noisy: QBER > 11 %, matches usual noise"
         if l["post"] is not None and not l["post"]["ok"]:
-            return "⚠️ too noisy to distil a secure key"
-        return "✅ key OK"
+            return "Too noisy to distil a secure key"
+        return "Key OK"
 
-    dot = ["digraph{rankdir=LR; node[shape=box style=rounded fontname=Helvetica];"]
+    dot = ["digraph{rankdir=LR; bgcolor=transparent; node[shape=box style=\"rounded,filled\" fillcolor=white color=\"#3BA7F2\" fontcolor=\"#0A2540\" fontname=Helvetica penwidth=1.5]; edge[penwidth=2 fontname=Helvetica fontsize=10];"]
     for i, l in enumerate(net["links"]):
         rr_ = l["run"]
-        color = "red" if l["failed"] else "darkgreen"
-        lab = f"QBER {rr_['qber']:.1%}" + ("\\n👁 Eve" if eve_link == i else "")
+        color = '"#C2362F"' if l["failed"] else '"#0B3D91"'
+        lab = f"QBER {rr_['qber']:.1%}" + ("\\nEve listening" if eve_link == i else "")
         dot.append(f'"{l["frm"]}"->"{l["to"]}"[label="{lab}" color={color} fontcolor={color}];')
     dot.append("}")
     st.graphviz_chart("".join(dot))
 
     st.dataframe(pd.DataFrame([{
-        "Link": f"{l['frm']} → {l['to']}", "Photons": l["run"]["n"], "Sifted": l["run"]["sifted"],
+        "Link": f"{l['frm']} → {l['to']}", "Status": link_status(l), "Photons": l["run"]["n"], "Sifted": l["run"]["sifted"],
         "Checked": l["run"]["check"].size, "Usual QBER (calibrated)": f"{l['diag']['baseline']:.1%}",
         "QBER": f"{l['run']['qber']:.1%}", "p (noise alone)": f"{l['diag']['p_value']:.2g}",
         "Raw key": l["run"]["key_alice"].size,
         "Errors fixed": l["post"]["fixed"] if l["post"] else None,
         "Parity bits leaked": l["post"]["leaked"] if l["post"] else None,
         "Final secret key": l["post"]["final"] if l["post"] else None,
-        "Status": link_status(l),
-    } for l in net["links"]]), hide_index=True, width="stretch")
+    } for l in net["links"]]).style.map(
+        lambda v: f"color: {OK}; font-weight: 600" if v == "Key OK" else f"color: {DANGER}; font-weight: 600",
+        subset=["Status"]).format(precision=0, na_rep="–"), hide_index=True, width="stretch",
+        column_config={"Status": st.column_config.TextColumn(width="large")})
     with st.expander("What do error correction and privacy amplification do?"):
         st.markdown(
             "**Error correction (Cascade-style).** Noise flips a few bits, so Alice's and Bob's keys differ slightly. "
@@ -398,7 +468,7 @@ with tabs[4]:
             "**Key forwarding.** Each relay holds two keys (one per link). It announces "
             "*left key XOR right key* in public. This reveals nothing on its own, but the receiver "
             "XORs it into its own key and ends up with the sender's key. "
-            "⚠️ **Trusted-node assumption:** every relay sees the keys in the clear, so every relay "
+            "**Trusted-node assumption:** every relay sees the keys in the clear, so every relay "
             "must be trusted and physically secure."
         )
     L = net["msg_bits"].size
@@ -413,12 +483,12 @@ with tabs[4]:
     st.caption("Ciphertext (hex): " + np.packbits(net["cipher"].astype(np.uint8)).tobytes().hex())
     if not net["ok"] and not ignore:
         why = "; ".join(f"{l['frm']} → {l['to']}: {link_status(l)}" for l in net["links"] if l["failed"])
-        st.error(f"🚨 Message **not sent**. {why}.")
+        st.error(f"Message **not sent**. {why}.", icon=":material/block:")
     elif not net["ok"]:
         st.warning("The alarm was ignored. The receiver decrypts with a damaged key:")
         st.code(net["received"])
     elif net["received"] == message:
-        st.success(f"✅ {nodes[-1]} decrypted: “{net['received']}”")
+        st.success(f"{nodes[-1]} decrypted: “{net['received']}”", icon=":material/mark_email_read:")
     else:
         st.warning("All links passed, but noise left a few key bits different, so parts of the message are "
                    "garbled. Turn on **error correction + privacy amplification** to fix this.")
@@ -435,7 +505,7 @@ with tabs[5]:
 - **Photons:** ideal single photons as polarisation angles. Measurement uses the Born rule
   P(bit 0) = cos²(photon angle − filter angle).
 - **Channel noise:** bit-flip channel with probability p (no loss, no dark counts, no multi-photon pulses).
-- **Eve:** intercept-resend with a random ➕/✖️ filter on a chosen fraction of photons
+- **Eve:** intercept-resend with a random +/× filter on a chosen fraction of photons
   (E91: she measures the pair at 0° or 45°). Other attacks (photon-number splitting, collective) are not modelled.
 - **Abort rule:** QBER above {qkd.QBER_LIMIT:.0%} (BB84, B92, relay links); CHSH S ≤ 2 (E91).
 - **Post-processing (network tab):** Cascade-style BINARY error correction with shuffled passes and a
