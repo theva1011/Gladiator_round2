@@ -95,6 +95,20 @@ def test_error_correction_and_privacy_amplification():
     assert net["ok"] and net["key_errors"] == 0 and net["received"] == msg
 
 
+def test_noise_or_spy_diagnosis():
+    base = qkd.calibrate(0.03, seed=20)
+    clean = [qkd.diagnose(qkd.bb84(4000, noise=0.03, seed=s), base)["suspect"] for s in range(100)]
+    assert np.mean(clean) <= 0.05  # false alarms about alpha = 1 %
+    d = qkd.diagnose(qkd.bb84(4000, noise=0.03, eve=0.4, seed=21), base)
+    assert d["suspect"] and d["cause"] == "suspected eavesdropper"
+    near(d["eve_estimate"], 0.4, 0.1)  # QBER = baseline + f/4 (1 - 2 baseline)
+    noisy = qkd.diagnose(qkd.bb84(4000, noise=0.15, seed=22), qkd.calibrate(0.15, seed=23))
+    assert not noisy["suspect"] and noisy["cause"].startswith("channel too noisy")
+    # Eve taps only 10 %: QBER stays under 11 %, but the excess over the baseline blocks the link
+    net = qkd.relay_network(["A", "B"], "hi", [0.0], eve_link=0, eve=0.1, seed=24, baselines=[0.0])
+    assert not net["links"][0]["run"]["aborted"] and net["links"][0]["diag"]["suspect"] and not net["ok"]
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

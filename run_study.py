@@ -82,6 +82,20 @@ for p in [0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08]:
 ec_df = pd.DataFrame(ecrows)
 ec_df.to_csv(OUT / "error_correction.csv", index=False)
 
+# 5c. Noise or spy? Baseline diagnosis vs the 11 % rule alone (4000 photons, 100 runs per point)
+drows = []
+for noise in [0.0, 0.03, 0.08]:
+    base = qkd.calibrate(noise, seed=SEED + 999)
+    for f in [0.0, 0.05, 0.1, 0.2, 0.3, 0.5]:
+        ds = [qkd.diagnose(qkd.bb84(N, eve=f, noise=noise, seed=SEED + 17 * k + int(f * 100)), base) for k in range(100)]
+        flagged = [d["eve_estimate"] for d in ds if d["suspect"]]
+        drows.append(dict(noise=noise, baseline=base, eve_fraction=f,
+                          flagged_as_spy=float(np.mean([d["suspect"] for d in ds])),
+                          caught_by_11pct_rule=float(np.mean([d["qber"] > qkd.QBER_LIMIT for d in ds])),
+                          mean_eve_estimate=float(np.mean(flagged)) if flagged else 0.0))
+diag_df = pd.DataFrame(drows)
+diag_df.to_csv(OUT / "noise_or_spy.csv", index=False)
+
 # 6. Trusted-node example
 net_raw = qkd.relay_network(["Sender", "Relay A", "Relay B", "Receiver"], "QKD relay test message",
                             [0.0, 0.03, 0.0], seed=SEED, correct=False)
@@ -129,4 +143,5 @@ print(comp_df.round(4).to_string(index=False))
 print(eve_df.round(4).to_string(index=False))
 print(qrng_df[["tilt_deg", "test", "p_value", "passed"]].round(4).to_string(index=False))
 print(ec_df.round(3).to_string(index=False))
+print(diag_df.round(3).to_string(index=False))
 print(open(OUT / "relay_example.json").read())

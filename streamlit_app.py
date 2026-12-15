@@ -176,6 +176,66 @@ with tabs[1]:
     cc1.download_button("Download noise study (CSV)", noise_df.to_csv(index=False), "qber_vs_noise.csv")
     cc2.download_button("Download Eve study (CSV)", eve_df.to_csv(index=False), "qber_vs_eve.csv")
 
+    st.divider()
+    st.subheader("🔍 Who caused the errors: noise or a spy?")
+    st.markdown(
+        "A single QBER number cannot say *why* bits are wrong: noise and Eve both make random errors. "
+        "So the link is first **calibrated** (its normal QBER measured with no attacker), and every new run is "
+        "compared with that baseline using a **binomial test**: *how likely are this many errors if only the "
+        "usual noise were present?* If that chance is below 1 %, the extra errors are blamed on an eavesdropper."
+    )
+    d1, d2, d3 = st.columns(3)
+    dn = d1.slider("Link's usual noise (wire quality)", 0.0, 0.10, 0.03, 0.01)
+    df_ = d2.slider("Eve taps this fraction today", 0.0, 1.0, 0.2, 0.05)
+    dph = d3.select_slider("Photons this run", [1000, 2000, 4000, 8000], 4000, key="dph")
+
+    @st.cache_data
+    def baseline_for(noise, seed):
+        return qkd.calibrate(noise, seed=seed + 999)
+
+    base = baseline_for(dn, int(seed))
+    diag = qkd.diagnose(qkd.bb84(dph, eve=df_, noise=dn, seed=int(seed) + 5), base)
+    g1, g2, g3, g4 = st.columns(4)
+    g1.metric("Calibrated baseline QBER", f"{diag['baseline']:.2%}")
+    g2.metric("Today's QBER", f"{diag['qber']:.2%}", f"{diag['qber'] - diag['baseline']:+.2%} vs baseline",
+              delta_color="inverse")
+    g3.metric("p-value (noise alone)", f"{diag['p_value']:.2g}")
+    g4.metric("Estimated Eve tapping", f"{diag['eve_estimate']:.0%}" if diag["suspect"] else "–")
+    if diag["suspect"]:
+        st.error(f"🕵️ **Suspected eavesdropper.** {diag['errors']} errors in {diag['checked']} checked bits is far more "
+                 f"than this wire's usual {diag['baseline']:.1%} can explain. About {diag['eve_estimate']:.0%} of the "
+                 "photons look intercepted. Link blocked.")
+    elif diag["qber"] > qkd.QBER_LIMIT:
+        st.warning("🔧 **Channel too noisy.** The errors match this wire's usual noise (no sign of a spy), "
+                   "but there are too many to make a secure key. Fix or replace the link.")
+    else:
+        st.success("✅ **Normal channel noise.** The errors are what this wire usually produces.")
+
+    @st.cache_data
+    def detection_curve(noise, n, seed, repeats=40):
+        b = qkd.calibrate(noise, seed=seed + 999)
+        rows = []
+        for f in np.round(np.linspace(0, 0.5, 11), 2):
+            ds = [qkd.diagnose(qkd.bb84(n, eve=f, noise=noise, seed=seed + 13 * k + int(f * 100)), b)
+                  for k in range(repeats)]
+            rows.append(dict(eve_fraction=f, flagged_as_spy=np.mean([d["suspect"] for d in ds]),
+                             qber_over_11=np.mean([d["qber"] > qkd.QBER_LIMIT for d in ds])))
+        return pd.DataFrame(rows)
+
+    det = detection_curve(dn, dph, int(seed))
+    fig, ax = plt.subplots(figsize=(8, 3))
+    ax.plot(det.eve_fraction, det.flagged_as_spy, "o-", color="#c53030", label="flagged by baseline test")
+    ax.plot(det.eve_fraction, det.qber_over_11, "s--", color="gray", label="caught by 11 % rule alone")
+    ax.set(xlabel="fraction of photons Eve taps", ylabel="share of 40 runs", ylim=(-0.05, 1.05),
+           title=f"Detection power on a wire with {dn:.0%} usual noise ({dph} photons)")
+    ax.legend(fontsize=8)
+    fig.tight_layout()
+    st.pyplot(fig)
+    st.caption(f"False-alarm rate with no Eve: {det.flagged_as_spy.iloc[0]:.0%} (expected ≈ 1 %). "
+               "**Limit:** a fault that suddenly makes the fibre noisier than its calibration also exceeds the "
+               "baseline and is flagged the same way; QBER alone cannot tell a new fault from a spy, so the "
+               "safe response is the same: stop and inspect the link.")
+
 # ---------------------------------------------------------------- 3. B92 & E91
 with tabs[2]:
     st.subheader("Two more protocols")
@@ -272,7 +332,7 @@ with tabs[4]:
     nodes = [sender.strip() or "Sender"] + relays + [receiver.strip() or "Receiver"]
     link_names = [f"{nodes[i]} → {nodes[i + 1]}" for i in range(len(nodes) - 1)]
 
-    st.markdown("**Channel noise on each link**")
+    st.markdown("**Usual noise on each link** (the link is calibrated at this level with no attacker)")
     ncols = st.columns(len(link_names))
     link_noise = [ncols[i].slider(link_names[i], 0.0, 0.15, 0.0, 0.01, key=f"ln{i}")
                   for i in range(len(link_names))]
@@ -284,12 +344,19 @@ with tabs[4]:
     ignore = c4.checkbox("Ignore the alarm (unsafe, to see what happens)")
     eve_link = None if eve_choice == "none" else link_names.index(eve_choice)
 
+    @st.cache_data
+    def link_baseline(noise, seed):
+        return qkd.calibrate(noise, seed=seed + 999)
+
+    baselines = [link_baseline(p, int(seed) + 31 * i) for i, p in enumerate(link_noise)]
     net = qkd.relay_network(nodes, message or " ", link_noise, eve_link, eve_frac, seed=int(seed),
-                            ignore_alarm=ignore, correct=correct)
+                            ignore_alarm=ignore, correct=correct, baselines=baselines)
 
     def link_status(l):
+        if l["diag"]["suspect"]:
+            return f"🕵️ suspected spy (~{l['diag']['eve_estimate']:.0%} tapped): blocked"
         if l["run"]["aborted"]:
-            return "🚨 QBER above 11 %: aborted"
+            return "🔧 too noisy (QBER > 11 %, matches usual noise)"
         if l["post"] is not None and not l["post"]["ok"]:
             return "⚠️ too noisy to distil a secure key"
         return "✅ key OK"
@@ -305,11 +372,12 @@ with tabs[4]:
 
     st.dataframe(pd.DataFrame([{
         "Link": f"{l['frm']} → {l['to']}", "Photons": l["run"]["n"], "Sifted": l["run"]["sifted"],
-        "Checked": l["run"]["check"].size, "QBER": f"{l['run']['qber']:.1%}",
+        "Checked": l["run"]["check"].size, "Usual QBER (calibrated)": f"{l['diag']['baseline']:.1%}",
+        "QBER": f"{l['run']['qber']:.1%}", "p (noise alone)": f"{l['diag']['p_value']:.2g}",
         "Raw key": l["run"]["key_alice"].size,
-        "Errors fixed": l["post"]["fixed"] if l["post"] else "–",
-        "Parity bits leaked": l["post"]["leaked"] if l["post"] else "–",
-        "Final secret key": l["post"]["final"] if l["post"] else "–",
+        "Errors fixed": l["post"]["fixed"] if l["post"] else None,
+        "Parity bits leaked": l["post"]["leaked"] if l["post"] else None,
+        "Final secret key": l["post"]["final"] if l["post"] else None,
         "Status": link_status(l),
     } for l in net["links"]]), hide_index=True, width="stretch")
     with st.expander("What do error correction and privacy amplification do?"):
@@ -344,7 +412,8 @@ with tabs[4]:
     )
     st.caption("Ciphertext (hex): " + np.packbits(net["cipher"].astype(np.uint8)).tobytes().hex())
     if not net["ok"] and not ignore:
-        st.error("🚨 A link failed (spy detected or too noisy), so no key was agreed and **the message was not sent**.")
+        why = "; ".join(f"{l['frm']} → {l['to']}: {link_status(l)}" for l in net["links"] if l["failed"])
+        st.error(f"🚨 Message **not sent**. {why}.")
     elif not net["ok"]:
         st.warning("The alarm was ignored. The receiver decrypts with a damaged key:")
         st.code(net["received"])

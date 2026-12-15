@@ -17,7 +17,7 @@ Eve is an intercept-resend attacker who taps a chosen fraction of the photons.
 import math
 
 import numpy as np
-from scipy.stats import chi2
+from scipy.stats import binom, chi2
 
 BASIS_ANGLE = np.array([0.0, 45.0])  # 0 = "+", 1 = "x"
 BASIS_NAME = np.array(["+", "x"])
@@ -219,6 +219,34 @@ def otp(bits, key):
     return np.bitwise_xor(bits, key[: len(bits)])
 
 
+def calibrate(noise, n=100000, seed=None):
+    """Measure a link's normal QBER with no attacker (done once, while the link is known to be safe)."""
+    return bb84(n, noise=noise, seed=seed)["qber_true"]
+
+
+def diagnose(run, baseline, alpha=0.01):
+    """Noise or spy? QBER alone cannot tell, so compare it with the link's calibrated baseline.
+    One-sided binomial test: p_value = P(at least this many errors | only the usual noise).
+    A tiny p_value means more errors than the channel's own noise explains -> suspected eavesdropper.
+    Intercept-resend on a fraction f adds f/4 * (1 - 2*baseline) to the QBER, which gives an estimate of f.
+    Limit: a sudden new fault in the fibre also raises errors above the baseline and is flagged the same way."""
+    k = int(run["err"][run["check"]].sum())
+    m = int(run["check"].size)
+    q = k / m if m else float("nan")
+    p_value = float(binom.sf(k - 1, m, min(max(baseline, 1e-6), 0.5))) if m else 1.0
+    excess = max(0.0, q - baseline) if m else 0.0
+    suspect = p_value < alpha
+    if suspect:
+        cause = "suspected eavesdropper"
+    elif q > QBER_LIMIT:
+        cause = "channel too noisy (errors match its usual noise)"
+    else:
+        cause = "normal channel noise"
+    return dict(errors=k, checked=m, qber=q, baseline=baseline, p_value=p_value, excess=excess,
+                eve_estimate=min(1.0, 4 * excess / (1 - 2 * min(baseline, 0.49))) if suspect else 0.0,
+                suspect=suspect, cause=cause)
+
+
 def binary_entropy(q):
     q = min(max(q, 1e-12), 1 - 1e-12)
     return -q * math.log2(q) - (1 - q) * math.log2(1 - q)
@@ -288,9 +316,11 @@ def distil(r, rng, safety=16):
 
 
 def relay_network(nodes, message, link_noise, eve_link=None, eve=1.0, sample=0.5, seed=None,
-                  ignore_alarm=False, correct=True):
+                  ignore_alarm=False, correct=True, baselines=None):
     """Trusted-node chain nodes[0] -> ... -> nodes[-1]. Each link runs BB84 and, if correct=True,
     error correction + privacy amplification on links that pass the QBER check.
+    baselines: each link's calibrated normal QBER; if given, every link is diagnosed (noise or spy)
+    and a link with a suspected eavesdropper is blocked even when its QBER is under 11 %.
     Every relay announces (key from left) XOR (key to right) in public; the receiver XORs
     these into its own key to recover the sender's key. Relays see keys, so they must be trusted."""
     msg = text_to_bits(message)
@@ -316,8 +346,9 @@ def relay_network(nodes, message, link_noise, eve_link=None, eve=1.0, sample=0.5
                 ka, kb = r["key_alice"], r["key_bob"]  # raw key: only used if the alarm is ignored
                 break
             n *= 2
-        failed = r["aborted"] or (post is not None and not post["ok"])
-        links.append(dict(frm=nodes[i], to=nodes[i + 1], run=r, post=post, failed=failed,
+        diag = diagnose(r, baselines[i]) if baselines is not None else None
+        failed = r["aborted"] or (post is not None and not post["ok"]) or bool(diag and diag["suspect"])
+        links.append(dict(frm=nodes[i], to=nodes[i + 1], run=r, post=post, diag=diag, failed=failed,
                           ka=ka[:L], kb=kb[:L]))
 
     announcements = [links[j - 1]["kb"] ^ links[j]["ka"] for j in range(1, len(links))]
