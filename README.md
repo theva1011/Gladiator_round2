@@ -3,6 +3,8 @@
 An interactive **simulation** of how two parties make a secret key with quantum physics, how an eavesdropper gets caught, and how the key then protects a real message.
 Quantum-Learn-A-Thon, final round.
 
+**Live app:** https://gladiatorround2-5p8unner4icvf3stvurc8v.streamlit.app/
+
 > **Simulation, not hardware.** Photons, filters, noise and the attacker are modelled in NumPy using the Born rule. See [REPORT.md](REPORT.md) for every assumption.
 
 ## What it covers
