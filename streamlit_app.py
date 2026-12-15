@@ -11,6 +11,7 @@ import streamlit as st
 
 import netsim
 import qkd
+import story
 
 st.set_page_config(page_title="QKD Lab", page_icon=":material/key:", layout="wide")
 
@@ -68,6 +69,17 @@ table.photons th {{ color: #9FC9F2; font-size: .72rem; font-weight: 600; text-tr
 table.photons td {{ background: #12489F; border-radius: 10px; text-align: center; padding: 8px 0;
                     font-family: 'JetBrains Mono', monospace; font-size: 1.25rem; color: {AQUA}; }}
 table.photons td.basis {{ color: #fff; font-family: inherit; font-size: 1.1rem; font-weight: 700; background: transparent; }}
+
+[class*="st-key-intro_"] {{ background: #fff; border: 1px solid {LINE}; border-radius: 16px; padding: 16px 20px 6px;
+                           box-shadow: 0 4px 16px -10px rgba(11,61,145,.35); margin-bottom: .6rem; }}
+[class*="st-key-intro_"] p, [class*="st-key-intro_"] li {{ font-size: 1.02rem; line-height: 1.6; max-width: 78ch; }}
+.st-key-start_text p, .st-key-start_text li {{ font-size: 1.04rem; line-height: 1.65; max-width: 74ch; }}
+.st-key-start_text h4 {{ color: {NAVY}; margin-top: 1.6rem; letter-spacing: -0.01em; }}
+.st-key-start_text table {{ max-width: 74ch; }}
+[class*="st-key-nextch_"] button {{ padding: .7rem 1rem; border-radius: 12px; font-weight: 700; }}
+.stTabs [role="tabpanel"] {{ animation: chapterIn .32s cubic-bezier(0.16,1,0.3,1); }}
+@keyframes chapterIn {{ from {{ opacity: 0; transform: translateY(10px); }} }}
+@media (prefers-reduced-motion: reduce) {{ .stTabs [role="tabpanel"] {{ animation-duration: .01s; }} }}
 </style>
 """, unsafe_allow_html=True)
 
@@ -100,9 +112,17 @@ st.markdown(f"""
 </div>
 """, unsafe_allow_html=True)
 
-TAB_NAMES = [":material/key: BB84", ":material/monitoring: QBER study", ":material/hub: B92 & E91",
-             ":material/casino: Randomness", ":material/lan: Secure network", ":material/fact_check: Record"]
-GLOSSARY = dict(zip(TAB_NAMES, [
+TAB_NAMES = story.TAB_NAMES
+GLOSSARY = {TAB_NAMES[0]:
+    "- **QKD**: Quantum Key Distribution, sharing a secret key using single photons.\n"
+    "- **Key**: a random list of 0s and 1s known only to sender and receiver.\n"
+    "- **Encrypt**: scramble a message so only the key holder can read it.\n"
+    "- **XOR**: compare two bits; same gives 0, different gives 1. Message XOR key = scrambled message.\n"
+    "- **Photon**: the smallest packet of light. **Polarisation**: the direction it wiggles (| — / \\).\n"
+    "- **Filter (basis)**: + reads | and —; × reads / and \\. Wrong filter = coin toss and a changed photon.\n"
+    "- **Alice / Bob / Eve**: sender / receiver / eavesdropper.\n"
+    "- **QBER**: Quantum Bit Error Rate, the share of compared bits that disagree. Above 11 % = key dropped."}
+GLOSSARY.update(zip([TAB_NAMES[i] for i in (1, 2, 3, 5, 4, 6)], [
     "- **Photon / polarisation**: a single particle of light; its angle (| — / \\) carries the bit.\n"
     "- **Basis (filter)**: the pair of directions used to send or read: + (| —) or × (/ \\).\n"
     "- **Sifting**: Alice and Bob announce only their bases and keep the positions where they matched (about half).\n"
@@ -146,6 +166,33 @@ GLOSSARY = dict(zip(TAB_NAMES, [
     "- **Not simulated**: photon loss, detector effects, channel authentication, finite-key proofs.",
 ]))
 
+
+def goto(i):
+    st.session_state["tab"] = TAB_NAMES[i]
+
+
+def intro(i):
+    head, body = story.INTROS[i]
+    with st.container(key=f"intro_{i}"):
+        st.markdown(f"**In plain words.** {head}")
+        st.markdown(body)
+
+
+def next_chapter(i):
+    """Footer of chapter i: what comes next and a button that moves there (story.TRANSITION_JS animates it)."""
+    st.divider()
+    j = (i + 1) % len(TAB_NAMES)
+    title, teaser = story.CHAPTERS[j][1:]
+    c1, c2 = st.columns([3, 1], vertical_alignment="center")
+    if j:
+        c1.markdown(f"**Next: {title}.** {teaser}")
+        label = f"Next: {title}"
+    else:
+        c1.markdown("**That is the whole lab.** Go back to the start, or open any chapter from the tabs above.")
+        label = "Back to the start"
+    c2.button(label, key=f"nextch_{j}", type="primary", icon=":material/arrow_forward:", icon_position="right",
+              on_click=goto, args=(j,), width="stretch")
+
 with st.sidebar:
     st.header("Run settings")
     seed = st.number_input("Random seed", 0, 10_000, 7, help="Same seed = same result, so runs can be repeated.")
@@ -164,9 +211,23 @@ with st.sidebar:
         st.markdown(GLOSSARY[open_name])
 
 tabs = st.tabs(TAB_NAMES, key="tab", on_change="rerun")
+st.html(story.transition_js(), unsafe_allow_javascript=True)
+
+# ---------------------------------------------------------------- 0. start here
+with tabs[0]:
+    st.subheader("Start here: what is this lab about?")
+    st.markdown("No physics needed. Watch the one-minute film first (use **Next** to go at your own pace), "
+                "then read the short sections below. Every chapter after this one lets you try it yourself.")
+    st.iframe(story.intro_html())
+    with st.container(key="start_text"):
+        for head, body in story.START_MD:
+            st.markdown(f"#### {head}")
+            st.markdown(body)
+    next_chapter(0)
 
 # ---------------------------------------------------------------- 1. BB84
-with tabs[0]:
+with tabs[1]:
+    intro(1)
     st.subheader("BB84 step by step")
     c1, c2, c3, c4 = st.columns(4)
     n = c1.slider("Photons sent", 8, 64, 16, 4)
@@ -230,58 +291,11 @@ with tabs[0]:
             "6. She cannot copy a photon first (**no-cloning**), so she cannot avoid the errors."
         )
 
+    next_chapter(1)
+
 # ---------------------------------------------------------------- 2. QBER study
-with tabs[1]:
-    st.subheader("QBER study: channel noise vs deliberate eavesdropping")
-    c1, c2, c3 = st.columns(3)
-    sn = c1.select_slider("Photons per run", [1000, 2000, 4000, 8000], 4000)
-    reps = c2.select_slider("Repeated runs per point", [5, 10, 20, 40], 20)
-    pmax = c3.select_slider("Max noise", [0.1, 0.15, 0.2, 0.3], 0.2)
-
-    @st.cache_data
-    def sweep(n, repeats, pmax, seed):
-        noises = np.round(np.linspace(0, pmax, 11), 3)
-        rows = qkd.qber_sweep("BB84", noises, 0.0, n, repeats, seed) + \
-            qkd.qber_sweep("BB84", noises, 1.0, n, repeats, seed + 1)
-        eves = np.round(np.linspace(0, 1, 11), 2)
-        erows = []
-        for f in eves:
-            q = [qkd.bb84(n, eve=f, seed=seed + 7 * k + int(f * 100))["qber_true"] for k in range(repeats)]
-            erows.append(dict(eve_fraction=float(f), qber_mean=float(np.mean(q)), qber_std=float(np.std(q))))
-        return pd.DataFrame(rows), pd.DataFrame(erows)
-
-    noise_df, eve_df = sweep(sn, reps, pmax, int(seed))
-    fig, ax = plt.subplots(1, 2, figsize=(11, 3.8))
-    for e, lab, col in [(0.0, "noise only", SKY), (1.0, "noise + Eve (all photons)", DANGER)]:
-        d = noise_df[noise_df.eve == e]
-        ax[0].errorbar(d.noise, d.qber_mean, yerr=d.qber_std, marker="o", capsize=3, label=lab, color=col)
-    ax[0].plot([0, pmax], [0, pmax], ":", color=MUTED, label="QBER = p")
-    ax[0].axhline(qkd.QBER_LIMIT, ls="--", color=NAVY, lw=1.2, label="11 % abort limit")
-    ax[0].set(xlabel="channel flip probability p", ylabel="QBER", title="QBER vs channel noise")
-    ax[0].legend(fontsize=8)
-    ax[1].errorbar(eve_df.eve_fraction, eve_df.qber_mean, yerr=eve_df.qber_std, marker="o", capsize=3,
-                   color=DANGER, label="measured")
-    ax[1].plot([0, 1], [0, 0.25], ":", color=MUTED, label="theory: fraction / 4")
-    ax[1].axhline(qkd.QBER_LIMIT, ls="--", color=NAVY, lw=1.2)
-    ax[1].set(xlabel="fraction of photons Eve taps", ylabel="QBER", title="QBER vs eavesdropping (no noise)")
-    ax[1].legend(fontsize=8)
-    fig.tight_layout()
-    st.pyplot(fig)
-    st.caption(f"Each point = mean ± std over {reps} independent runs of {sn} photons (seed {seed}).")
-    st.markdown(
-        "**How to read it**\n"
-        "- **Noise only:** QBER ≈ p. A clean fibre stays well under 11 %.\n"
-        "- **Eve on every photon:** QBER jumps by about **25 %**, whatever the noise.\n"
-        "- **Eve on a fraction f:** QBER ≈ f / 4. Above ≈ 44 % tapping she always crosses the limit.\n"
-        "- **Separating the two:** measure the channel's own QBER first (no Eve) as a baseline. "
-        "Anything above that baseline is treated as an attack, because QBER alone cannot tell "
-        "*who* caused an error. If the total passes 11 %, the key is dropped either way."
-    )
-    cc1, cc2 = st.columns(2)
-    cc1.download_button("Download noise study (CSV)", noise_df.to_csv(index=False), "qber_vs_noise.csv")
-    cc2.download_button("Download Eve study (CSV)", eve_df.to_csv(index=False), "qber_vs_eve.csv")
-
-    st.divider()
+with tabs[2]:
+    intro(2)
     st.subheader("Who caused the errors: noise or a spy?")
     st.markdown(
         "A single QBER number cannot say *why* bits are wrong: noise and Eve both make random errors. "
@@ -316,33 +330,88 @@ with tabs[1]:
     else:
         st.success("**Normal channel noise.** The errors are what this wire usually produces.", icon=":material/verified_user:")
 
-    @st.cache_data
-    def detection_curve(noise, n, seed, repeats=40):
-        b = qkd.calibrate(noise, seed=seed + 999)
-        rows = []
-        for f in np.round(np.linspace(0, 0.5, 11), 2):
-            ds = [qkd.diagnose(qkd.bb84(n, eve=f, noise=noise, seed=seed + 13 * k + int(f * 100)), b)
-                  for k in range(repeats)]
-            rows.append(dict(eve_fraction=f, flagged_as_spy=np.mean([d["suspect"] for d in ds]),
-                             qber_over_11=np.mean([d["qber"] > qkd.QBER_LIMIT for d in ds])))
-        return pd.DataFrame(rows)
 
-    det = detection_curve(dn, dph, int(seed))
-    fig, ax = plt.subplots(figsize=(8, 3))
-    ax.plot(det.eve_fraction, det.flagged_as_spy, "o-", color=DANGER, label="flagged by baseline test")
-    ax.plot(det.eve_fraction, det.qber_over_11, "s--", color=MUTED, label="caught by 11 % rule alone")
-    ax.set(xlabel="fraction of photons Eve taps", ylabel="share of 40 runs", ylim=(-0.05, 1.05),
-           title=f"Detection power on a wire with {dn:.0%} usual noise ({dph} photons)")
-    ax.legend(fontsize=8)
-    fig.tight_layout()
-    st.pyplot(fig)
-    st.caption(f"False-alarm rate with no Eve: {det.flagged_as_spy.iloc[0]:.0%} (expected ≈ 1 %). "
-               "**Limit:** a fault that suddenly makes the fibre noisier than its calibration also exceeds the "
-               "baseline and is flagged the same way; QBER alone cannot tell a new fault from a spy, so the "
-               "safe response is the same: stop and inspect the link.")
+    with st.expander("Optional: graphs from many repeated runs", icon=":material/monitoring:"):
+        st.markdown("##### QBER vs channel noise and vs eavesdropping")
+        c1, c2, c3 = st.columns(3)
+        sn = c1.select_slider("Photons per run", [1000, 2000, 4000, 8000], 4000)
+        reps = c2.select_slider("Repeated runs per point", [5, 10, 20, 40], 20)
+        pmax = c3.select_slider("Max noise", [0.1, 0.15, 0.2, 0.3], 0.2)
+
+        @st.cache_data
+        def sweep(n, repeats, pmax, seed):
+            noises = np.round(np.linspace(0, pmax, 11), 3)
+            rows = qkd.qber_sweep("BB84", noises, 0.0, n, repeats, seed) + \
+                qkd.qber_sweep("BB84", noises, 1.0, n, repeats, seed + 1)
+            eves = np.round(np.linspace(0, 1, 11), 2)
+            erows = []
+            for f in eves:
+                q = [qkd.bb84(n, eve=f, seed=seed + 7 * k + int(f * 100))["qber_true"] for k in range(repeats)]
+                erows.append(dict(eve_fraction=float(f), qber_mean=float(np.mean(q)), qber_std=float(np.std(q))))
+            return pd.DataFrame(rows), pd.DataFrame(erows)
+
+        noise_df, eve_df = sweep(sn, reps, pmax, int(seed))
+        fig, ax = plt.subplots(1, 2, figsize=(11, 3.8))
+        for e, lab, col in [(0.0, "noise only", SKY), (1.0, "noise + Eve (all photons)", DANGER)]:
+            d = noise_df[noise_df.eve == e]
+            ax[0].errorbar(d.noise, d.qber_mean, yerr=d.qber_std, marker="o", capsize=3, label=lab, color=col)
+        ax[0].plot([0, pmax], [0, pmax], ":", color=MUTED, label="QBER = p")
+        ax[0].axhline(qkd.QBER_LIMIT, ls="--", color=NAVY, lw=1.2, label="11 % abort limit")
+        ax[0].set(xlabel="channel flip probability p", ylabel="QBER", title="QBER vs channel noise")
+        ax[0].legend(fontsize=8)
+        ax[1].errorbar(eve_df.eve_fraction, eve_df.qber_mean, yerr=eve_df.qber_std, marker="o", capsize=3,
+                       color=DANGER, label="measured")
+        ax[1].plot([0, 1], [0, 0.25], ":", color=MUTED, label="theory: fraction / 4")
+        ax[1].axhline(qkd.QBER_LIMIT, ls="--", color=NAVY, lw=1.2)
+        ax[1].set(xlabel="fraction of photons Eve taps", ylabel="QBER", title="QBER vs eavesdropping (no noise)")
+        ax[1].legend(fontsize=8)
+        fig.tight_layout()
+        st.pyplot(fig)
+        st.caption(f"Each point = mean ± std over {reps} independent runs of {sn} photons (seed {seed}).")
+        st.markdown(
+            "**How to read it**\n"
+            "- **Noise only:** QBER ≈ p. A clean fibre stays well under 11 %.\n"
+            "- **Eve on every photon:** QBER jumps by about **25 %**, whatever the noise.\n"
+            "- **Eve on a fraction f:** QBER ≈ f / 4. Above ≈ 44 % tapping she always crosses the limit.\n"
+            "- **Separating the two:** measure the channel's own QBER first (no Eve) as a baseline. "
+            "Anything above that baseline is treated as an attack, because QBER alone cannot tell "
+            "*who* caused an error. If the total passes 11 %, the key is dropped either way."
+        )
+        cc1, cc2 = st.columns(2)
+        cc1.download_button("Download noise study (CSV)", noise_df.to_csv(index=False), "qber_vs_noise.csv")
+        cc2.download_button("Download Eve study (CSV)", eve_df.to_csv(index=False), "qber_vs_eve.csv")
+
+        st.divider()
+        st.markdown("##### How often is a spy caught?")
+        @st.cache_data
+        def detection_curve(noise, n, seed, repeats=40):
+            b = qkd.calibrate(noise, seed=seed + 999)
+            rows = []
+            for f in np.round(np.linspace(0, 0.5, 11), 2):
+                ds = [qkd.diagnose(qkd.bb84(n, eve=f, noise=noise, seed=seed + 13 * k + int(f * 100)), b)
+                      for k in range(repeats)]
+                rows.append(dict(eve_fraction=f, flagged_as_spy=np.mean([d["suspect"] for d in ds]),
+                                 qber_over_11=np.mean([d["qber"] > qkd.QBER_LIMIT for d in ds])))
+            return pd.DataFrame(rows)
+
+        det = detection_curve(dn, dph, int(seed))
+        fig, ax = plt.subplots(figsize=(8, 3))
+        ax.plot(det.eve_fraction, det.flagged_as_spy, "o-", color=DANGER, label="flagged by baseline test")
+        ax.plot(det.eve_fraction, det.qber_over_11, "s--", color=MUTED, label="caught by 11 % rule alone")
+        ax.set(xlabel="fraction of photons Eve taps", ylabel="share of 40 runs", ylim=(-0.05, 1.05),
+               title=f"Detection power on a wire with {dn:.0%} usual noise ({dph} photons)")
+        ax.legend(fontsize=8)
+        fig.tight_layout()
+        st.pyplot(fig)
+        st.caption(f"False-alarm rate with no Eve: {det.flagged_as_spy.iloc[0]:.0%} (expected ≈ 1 %). "
+                   "**Limit:** a fault that suddenly makes the fibre noisier than its calibration also exceeds the "
+                   "baseline and is flagged the same way; QBER alone cannot tell a new fault from a spy, so the "
+                   "safe response is the same: stop and inspect the link.")
+    next_chapter(2)
 
 # ---------------------------------------------------------------- 3. B92 & E91
-with tabs[2]:
+with tabs[3]:
+    intro(3)
     st.subheader("Two more protocols")
     c1, c2, c3 = st.columns(3)
     pn = c1.select_slider("Photons / pairs", [200, 1000, 5000, 20000], 5000)
@@ -401,8 +470,11 @@ with tabs[2]:
     st.markdown("#### Comparison (20 000 photons each)")
     st.dataframe(compare(20000, int(seed)), hide_index=True, width="stretch")
 
+    next_chapter(3)
+
 # ---------------------------------------------------------------- 4. QRNG
-with tabs[3]:
+with tabs[5]:
+    intro(5)
     st.subheader("Quantum random number generator")
     st.markdown("Prepare `/` and measure with the + filter: the answer is a perfect 50/50 coin toss. "
                 "Tilt the source to see the statistical checks catch a biased generator.")
@@ -427,8 +499,11 @@ with tabs[3]:
                "would come from the photon measurement itself.")
     rr.download_button("Download bits (.txt)", "".join(map(str, bits)), "qrng_bits.txt")
 
+    next_chapter(5)
+
 # ---------------------------------------------------------------- 5. network
 with tabs[4]:
+    intro(4)
     st.subheader("Secure communication over a trusted-node network")
     st.markdown("Type in **any scenario**: who sends, who receives, which relays sit in between, "
                 "how noisy each link is and where an attacker might be.")
@@ -530,8 +605,11 @@ with tabs[4]:
                    "garbled. Turn on **error correction + privacy amplification** to fix this.")
         st.code(net["received"])
 
+    next_chapter(4)
+
 # ---------------------------------------------------------------- 6. record
-with tabs[5]:
+with tabs[6]:
+    intro(6)
     st.subheader("What is simulated, and how")
     st.markdown(f"""
 - **Type of output:** software simulation. No optical hardware; no claim of real-world security.
@@ -558,3 +636,4 @@ with tabs[5]:
     st.markdown("**Current run record**")
     st.json(record)
     st.download_button("Download run record (JSON)", json.dumps(record, indent=2), "run_record.json")
+    next_chapter(6)
