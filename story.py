@@ -45,8 +45,8 @@ INTROS = {
         "**XOR** compares two bits: same → 0, different → 1.\n"
         "- The message is locked with a **one-time pad**: message XOR key. Only someone with the same key "
         "can unlock it.\n\n"
-        "**Try this:** type any message and watch the animation. Then pick a link for the *Attacker (Eve)* and "
-        "press **Replay**: the alarm blocks the message before anything leaks."),
+        "**Try this:** pick the quick scenario *Normal day* and scroll through the 3-D story. Then pick "
+        "*Spy on a link*: the alarm blocks the message before anything leaks."),
     5: ("Every key starts as random bits. If they are predictable, the lock is useless.",
         "- A **QRNG** (Quantum Random Number Generator) measures a photon that is exactly half-way between two "
         "answers, so each result is a true 50/50 coin toss.\n"

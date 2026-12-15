@@ -84,6 +84,60 @@ table.photons td.basis {{ color: #fff; font-family: inherit; font-size: 1.1rem; 
 """, unsafe_allow_html=True)
 
 
+# Secure network controls: colour-coded groups, a heat-scale noise slider, toggles and scenario pills
+st.markdown("""<style>
+[class*="st-key-netg_"] { border-radius: 18px; padding: 16px 18px 8px; margin: 4px 0 6px; }
+.st-key-netg_who { background: linear-gradient(135deg, #FFFFFF 0%, #E3F1FD 100%); border: 1px solid #C5E2F5; }
+.st-key-netg_noise { background: linear-gradient(135deg, #FFFFFF 0%, #FFF3E2 100%); border: 1px solid #F6D9B0; }
+.st-key-netg_eve { background: linear-gradient(135deg, #FFFFFF 0%, #FDECEA 100%); border: 1px solid #F5C9C5; }
+[class*="st-key-netg_"] [data-testid="stMarkdownContainer"] > p .material-symbols-rounded,
+[class*="st-key-netg_"] [data-testid="stMarkdownContainer"] > p span[data-testid="stIconMaterial"] { vertical-align: -4px; }
+.st-key-netg_who [data-testid="stIconMaterial"] { color: #0B3D91; }
+.st-key-netg_noise [data-testid="stIconMaterial"] { color: #C26A12; }
+.st-key-netg_eve [data-testid="stIconMaterial"] { color: #C2362F; }
+[class*="st-key-netg_"] input, [class*="st-key-netg_"] textarea { background: #fff !important; }
+
+/* sliders: noise is a heat scale (clean aqua to noisy red); Eve's share is red */
+.st-key-netg_noise [data-testid="stSlider"] [role="group"] > div > div:first-child,
+.st-key-netg_eve [data-testid="stSlider"] [role="group"] > div > div:first-child { height: 8px; border-radius: 8px; }
+.st-key-netg_noise [data-testid="stSlider"] [role="group"] > div > div:first-child {
+  background: linear-gradient(90deg, #7FE7D6 0%, #3BA7F2 30%, #F0A040 65%, #E5534B 100%) !important; }
+.st-key-netg_eve [data-testid="stSlider"] [role="group"] > div > div:first-child {
+  background: linear-gradient(90deg, #F5C9C5, #E5534B) !important; }
+[class*="st-key-netg_"] [data-testid="stSlider"] [style*="translate(-50%, -50%)"] {
+  width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 3px solid #0B3D91;
+  box-shadow: 0 3px 10px -2px rgba(11,61,145,.45); transition: transform .15s ease-out; }
+.st-key-netg_noise [data-testid="stSlider"] [style*="translate(-50%, -50%)"] { border-color: #C26A12; }
+.st-key-netg_eve [data-testid="stSlider"] [style*="translate(-50%, -50%)"] { border-color: #C2362F; }
+[class*="st-key-netg_"] [data-testid="stSlider"] [style*="translate(-50%, -50%)"]:hover { transform: translate(-50%, -50%) scale(1.12) !important; }
+[class*="st-key-netg_"] [data-testid="stSliderThumbValue"] p { font-weight: 700; color: #0A2540; }
+
+/* toggles: a larger switch that turns aqua (defence on) or red (unsafe) */
+[class*="st-key-netg_"] [data-testid="stCheckbox"] label > span + div {
+  width: 50px; height: 28px; border-radius: 999px; background: #C9D7E8; transition: background .25s ease-out; }
+[class*="st-key-netg_"] [data-testid="stCheckbox"] label > span + div > div {
+  width: 22px; height: 22px; background: #fff; box-shadow: 0 2px 6px rgba(10,37,64,.3); }
+.st-key-net_ec [data-testid="stCheckbox"][data-selected="true"] label > span + div { background: linear-gradient(90deg, #3BA7F2, #2BD19A); }
+.st-key-net_ig [data-testid="stCheckbox"][data-selected="true"] label > span + div { background: linear-gradient(90deg, #F0A040, #E5534B); }
+[class*="st-key-netg_"] [data-testid="stCheckbox"] [data-testid="stWidgetLabel"] p { font-weight: 700; }
+
+/* scenario pills, one colour each; Eve picker turns red on a link */
+.st-key-net_preset button[data-variant="pills"] { border-radius: 999px; font-weight: 700; padding: 6px 14px;
+  border: 1.5px solid var(--c); color: var(--c); background: color-mix(in srgb, var(--c) 9%, #fff);
+  transition: background .2s, color .2s, transform .15s; }
+.st-key-net_preset button[data-variant="pills"]:hover { background: var(--c); color: #fff; transform: translateY(-1px); }
+.st-key-net_preset button[data-variant="pills"] * { color: inherit !important; }
+.st-key-net_preset button:nth-child(1) { --c: #0F7B6C; }
+.st-key-net_preset button:nth-child(2) { --c: #C2362F; }
+.st-key-net_preset button:nth-child(3) { --c: #C26A12; }
+.st-key-net_preset button:nth-child(4) { --c: #5B4FD9; }
+.st-key-net_preset button:nth-child(5) { --c: #0B3D91; }
+.st-key-net_eve button[data-variant="segmented_control"] { font-weight: 700; }
+.st-key-net_eve button[data-variant="segmented_control"][aria-checked="true"] { background: #C2362F; border-color: #C2362F; color: #fff; }
+.st-key-net_eve button[data-variant="segmented_control"]:first-child[aria-checked="true"] { background: #0F7B6C; border-color: #0F7B6C; }
+.st-key-net_eve button[data-variant="segmented_control"][aria-checked="true"] * { color: #fff !important; }
+</style>""", unsafe_allow_html=True)
+
 def bits_str(bits, limit=64):
     s = "".join(map(str, np.asarray(bits)[:limit]))
     return s + ("…" if len(bits) > limit else "")
@@ -165,6 +219,33 @@ GLOSSARY.update(zip([TAB_NAMES[i] for i in (1, 2, 3, 5, 4, 6)], [
     "- **Run record**: JSON log of every setting and result, for evidence and replay.\n"
     "- **Not simulated**: photon loss, detector effects, channel authentication, finite-key proofs.",
 ]))
+
+
+NET_DEFAULTS = dict(net_s="Alice", net_r="Bob", net_rel="Relay 1", net_msg="Meet at gate 3 at 09:00.",
+                    net_eve="Nobody", net_ef=1.0, net_ec=True, net_ig=False)
+for _k, _v in NET_DEFAULTS.items():
+    st.session_state.setdefault(_k, _v)
+# quick scenario -> (noise on first link, noise on the others, Eve on first link?, error correction, ignore alarm)
+NET_PRESETS = {
+    "Normal day": (0.02, 0.02, False, True, False),
+    "Spy on a link": (0.02, 0.02, True, True, False),
+    "Noisy fibre": (0.05, 0.01, False, True, False),
+    "No error correction": (0.04, 0.01, False, False, False),
+    "Ignore the alarm": (0.02, 0.02, True, True, True),
+}
+
+
+def apply_preset():
+    name = st.session_state.get("net_preset")
+    if not name:
+        return
+    first, rest, spy, ec, ig = NET_PRESETS[name]
+    ss = st.session_state
+    hops = [ss.net_s.strip() or "Sender"] + [x.strip() for x in ss.net_rel.split(",") if x.strip()] + \
+           [ss.net_r.strip() or "Receiver"]
+    for i in range(len(hops) - 1):
+        ss[f"ln{i}"] = first if i == 0 else rest
+    ss.update(net_eve=f"{hops[0]} → {hops[1]}" if spy else "Nobody", net_ef=1.0, net_ec=ec, net_ig=ig, net_preset=None)
 
 
 def goto(i):
@@ -505,27 +586,42 @@ with tabs[5]:
 with tabs[4]:
     intro(4)
     st.subheader("Secure communication over a trusted-node network")
-    st.markdown("Type in **any scenario**: who sends, who receives, which relays sit in between, "
-                "how noisy each link is and where an attacker might be.")
-    c1, c2, c3 = st.columns(3)
-    sender = c1.text_input("Sender", "Alice")
-    receiver = c2.text_input("Receiver", "Bob")
-    relays_txt = c3.text_input("Relays in between", "Relay 1", help="Comma separated, e.g. Relay A, Relay B. Leave empty for a direct link.")
-    message = st.text_area("Secret message", "Meet at gate 3 at 09:00.", max_chars=500)
+    st.markdown("Type in **any scenario**, or start from a quick one: who sends, who receives, which relays sit "
+                "in between, how noisy each fibre is and where a spy might listen. The 3-D story below replays it.")
+    st.pills("Quick scenarios", list(NET_PRESETS), key="net_preset", on_change=apply_preset,
+             help="Fills in the settings below for a ready-made case. You can change anything afterwards.")
+    with st.container(key="netg_who"):
+        st.markdown(":material/group: **Who talks, and what is the secret?**")
+        c1, c2, c3 = st.columns(3)
+        sender = c1.text_input("Sender", key="net_s")
+        receiver = c2.text_input("Receiver", key="net_r")
+        relays_txt = c3.text_input("Relays in between", key="net_rel",
+                                   help="Comma separated, e.g. Relay A, Relay B. Leave empty for a direct link.")
+        message = st.text_area("Secret message", key="net_msg", max_chars=500)
     relays = [s.strip() for s in relays_txt.split(",") if s.strip()]
     nodes = [sender.strip() or "Sender"] + relays + [receiver.strip() or "Receiver"]
     link_names = [f"{nodes[i]} → {nodes[i + 1]}" for i in range(len(nodes) - 1)]
 
-    st.markdown("**Usual noise on each link** (the link is calibrated at this level with no attacker)")
-    ncols = st.columns(len(link_names))
-    link_noise = [ncols[i].slider(link_names[i], 0.0, 0.15, 0.0, 0.01, key=f"ln{i}")
-                  for i in range(len(link_names))]
-    c1, c2, c3, c4 = st.columns(4)
-    eve_choice = c1.selectbox("Attacker (Eve) on link", ["none"] + link_names)
-    eve_frac = c2.slider("Eve taps this fraction  ", 0.0, 1.0, 1.0, 0.25)
-    correct = c3.checkbox("Error correction", True,
-                          help="Fix the bits noise flipped, then shrink the key so Eve's partial knowledge is useless.")
-    ignore = c4.checkbox("Ignore the alarm", help="Unsafe: deliver the message even when a link fails, to see what happens.")
+    with st.container(key="netg_noise"):
+        st.markdown(":material/waves: **How noisy is each fibre?** Each link is calibrated at this level with no spy.")
+        ncols = st.columns(len(link_names))
+        for i in range(len(link_names)):
+            st.session_state.setdefault(f"ln{i}", 0.0)
+        link_noise = [ncols[i].slider(link_names[i], 0.0, 0.15, step=0.01, key=f"ln{i}")
+                      for i in range(len(link_names))]
+    with st.container(key="netg_eve"):
+        st.markdown(":material/visibility: **The spy, and your defences**")
+        if st.session_state.get("net_eve") not in ["Nobody"] + link_names:
+            st.session_state["net_eve"] = "Nobody"
+        eve_pick = st.segmented_control("Where is Eve listening?", ["Nobody"] + link_names, key="net_eve")
+        eve_choice = eve_pick if eve_pick and eve_pick != "Nobody" else "none"
+        c1, c2, c3 = st.columns([2, 1.3, 1.3], vertical_alignment="center")
+        eve_frac = c1.slider("Eve taps this share of photons", 0.0, 1.0, step=0.25, key="net_ef",
+                             disabled=eve_choice == "none")
+        correct = c2.toggle("Error correction", key="net_ec",
+                            help="Fix the bits noise flipped, then shrink the key so Eve's partial knowledge is useless.")
+        ignore = c3.toggle("Ignore the alarm (unsafe)", key="net_ig",
+                           help="Deliver the message even when a link fails, to see what happens.")
     eve_link = None if eve_choice == "none" else link_names.index(eve_choice)
 
     @st.cache_data
@@ -545,9 +641,10 @@ with tabs[4]:
             return "Too noisy to distil a secure key"
         return "Key OK"
 
-    st.markdown("**Watch the run** (built from this exact run: change any input above and it replays)")
-    st.iframe(netsim.network_html(net, [link_status(l) for l in net["links"]], message or " ", eve_link,
-                                  correct, ignore))
+    st.markdown("**Watch the run in 3-D.** Scroll through it: every number comes from this exact run, so "
+                "changing any setting above rebuilds the story.")
+    st.html(netsim.network3d_html(net, [link_status(l) for l in net["links"]], message or " ", eve_link,
+                                  correct, ignore), unsafe_allow_javascript=True)
 
     st.dataframe(pd.DataFrame([{
         "Link": f"{l['frm']} → {l['to']}", "Status": link_status(l), "Photons": l["run"]["n"], "Sifted": l["run"]["sifted"],

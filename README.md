@@ -13,11 +13,11 @@ Quantum-Learn-A-Thon, final round.
 | BB84 | Prepare → measure → compare bases → sift → QBER → key | See every photon: Alice's bit and basis, Eve's filter, noise flips, Bob's basis and result, kept/checked/dropped |
 | QBER study | Channel noise vs intercept-resend Eve | A **noise-or-spy diagnosis** (calibrated baseline plus a binomial test); optional graphs: QBER curves over repeated runs with error bars, the 11 % abort line, CSV download and a detection-power chart |
 | B92 & E91 | Two-state protocol; entangled pairs with a CHSH Bell test | Kept-bit rate, QBER, S = 2.83 (quantum) vs ≤ 2 (Eve), comparison with BB84 |
-| Secure network | Trusted-node relay + error correction + privacy amplification + one-time-pad encryption | **Any scenario**: type the sender, receiver, relays and message, set noise per link, and put Eve on any link |
+| Secure network | Trusted-node relay + error correction + privacy amplification + one-time-pad encryption | **Any scenario**: type the sender, receiver, relays and message, set noise per link, and put Eve on any link. Quick-scenario buttons, and a scroll-driven 3-D story of the run |
 | Randomness (QRNG) | Quantum random bits | Monobit, runs, chi-square and serial-correlation checks; a tilted source shows the checks catching bias |
 | Record | Assumptions, simulator versions, run record | Download the current parameters and results as JSON |
 
-**Using a scenario given on the spot:** open the **Secure network** chapter. Type the scenario's sender and receiver, list the relays in between (comma separated) and type the message. Then set each link's noise and choose where the attacker sits. The app shows the network, the QBER per link and the key forwarding, and either delivers or blocks the message.
+**Using a scenario given on the spot:** open the **Secure network** chapter. Type the scenario's sender and receiver, list the relays in between (comma separated) and type the message. Then set each link's noise and choose where the attacker sits. The app replays the run as a 3-D scroll story (photons, QBER per link, key forwarding) and either delivers or blocks the message.
 
 ## Run it
 

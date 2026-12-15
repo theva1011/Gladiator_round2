@@ -1,8 +1,11 @@
-"""Animated view of one trusted-node network run (Secure network tab).
-Built from the real relay_network() result, so every input change gives a new animation."""
+"""3-D scroll story of one trusted-node network run (Secure network tab).
+Built from the real relay_network() result, so every input change gives a new story."""
+import html
 import json
 
 import numpy as np
+
+import story
 
 
 def _photons(r, k=10):
@@ -12,14 +15,12 @@ def _photons(r, k=10):
     if errs.size and not any(r["match"][i] and r["err"][i] for i in idx):
         idx[-1] = int(errs[0])
     check, keep = set(r["check"].tolist()), set(r["keep"].tolist())
-    return [dict(a=int(r["a_bits"][i]), ab=int(r["a_bases"][i]), s=float(r["sent"][i]) % 180,
-                 t=bool(r["tapped"][i]), eb=int(r["e_bases"][i]), e=float(r["after_eve"][i]) % 180,
-                 f=bool(r["flipped"][i]), r=float(r["arrived"][i]) % 180, bb=int(r["b_bases"][i]),
-                 b=int(r["b_bits"][i]), m=bool(r["match"][i]), x=bool(r["err"][i]),
-                 u="check" if i in check else "key" if i in keep else "drop") for i in idx]
+    return [dict(s=float(r["sent"][i]) % 180, t=bool(r["tapped"][i]), e=float(r["after_eve"][i]) % 180,
+                 f=bool(r["flipped"][i]), r=float(r["arrived"][i]) % 180, m=bool(r["match"][i]),
+                 x=bool(r["err"][i]), u="check" if i in check else "key" if i in keep else "drop") for i in idx]
 
 
-def network_html(net, statuses, message, eve_link, correct, ignore):
+def network_data(net, statuses, message, eve_link, correct, ignore):
     links = []
     for i, (l, status) in enumerate(zip(net["links"], statuses)):
         r, post, diag = l["run"], l["post"], l["diag"]
@@ -34,358 +35,322 @@ def network_html(net, statuses, message, eve_link, correct, ignore):
         result = "ignored" if ignore else "blocked"
     else:
         result = "ok" if net["received"] == message else "garbled"
-    data = dict(nodes=net["nodes"], links=links, message=message, received=net["received"],
+    return dict(nodes=net["nodes"], links=links, message=message, received=net["received"],
                 cipher=np.packbits(net["cipher"].astype(np.uint8)).tobytes().hex(),
                 keyErrors=int(net["key_errors"]), bits=int(net["msg_bits"].size),
                 correct=bool(correct), result=result)
-    blob = json.dumps(data).replace("</", "<\\/")
-    return TEMPLATE.replace("__DATA__", blob)
 
 
-TEMPLATE = r"""<!DOCTYPE html><html><head><meta charset="utf-8">
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
-<style>
-:root{--navy:#0B3D91;--sky:#3BA7F2;--aqua:#7FE7D6;--mist:#E8F6FF;--ink:#0A2540;--muted:#4A6283;--line:#C5E2F5;--red:#C2362F}
-*{box-sizing:border-box}
-body{margin:0;font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:var(--ink);background:transparent}
-#app{background:#fff;border:1px solid var(--line);border-radius:18px;padding:14px 16px 10px;box-shadow:0 4px 18px -10px rgba(11,61,145,.35)}
-.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
-.steps{display:flex;gap:4px;flex-wrap:wrap}
-.chip{font-size:12px;font-weight:600;padding:5px 10px;border-radius:999px;background:var(--mist);color:var(--muted);transition:background .3s,color .3s}
-.chip.on{background:var(--navy);color:#fff}.chip.done{background:#DCEFFD;color:var(--navy)}
-.ctrl{display:flex;gap:6px}
-button{font:600 12px 'Plus Jakarta Sans',sans-serif;border:1px solid var(--line);background:#fff;color:var(--navy);border-radius:10px;padding:6px 12px;cursor:pointer}
-button:hover{background:var(--mist)}button:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
-button.primary{background:var(--navy);color:#fff;border-color:var(--navy)}
-.cap{margin:10px 2px 2px;min-height:44px;font-size:14px;line-height:1.45}
-.cap b{color:var(--navy)}
-svg{width:100%;height:auto;display:block}
-svg text{font-family:'Plus Jakarta Sans',sans-serif}
-.mono{font-family:'JetBrains Mono',monospace}
-.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:11.5px;color:var(--muted);border-top:1px solid var(--mist);padding-top:8px;margin-top:4px}
-.legend span{display:inline-flex;align-items:center;gap:6px}
-.dot{width:12px;height:12px;border-radius:50%;border:2px solid var(--sky);display:inline-block}
-</style></head><body>
-<div id="app">
-  <div class="top"><div class="steps" id="steps"></div>
-    <div class="ctrl"><button id="play" class="primary">Pause</button><button id="speed">Speed 1×</button>
-      <button id="replay">Replay</button><button id="skip">Skip to end</button></div></div>
-  <div class="cap" id="cap" aria-live="polite"></div>
-  <svg id="sv" viewBox="0 0 1000 470" role="img" aria-label="Animated QKD network simulation"></svg>
-  <div class="legend">
-    <span><i class="dot"></i>photon: the line is its polarisation (| — / \)</span>
-    <span><i class="dot" style="border-color:#C2362F"></i>changed by Eve</span>
-    <span><i class="dot" style="border-color:#C26A12"></i>flipped by noise</span>
-    <span>cards: top = sent, bottom = read; faded = filters differ</span>
-  </div>
-</div>
-<script>
+def _rows(items):
+    return '<ul class="qkn-rows">' + "".join(
+        f'<li class="{cls}"><span>{html.escape(a)}</span><b>{b}</b></li>' for a, b, cls in items) + "</ul>"
+
+
+def _cards(d):
+    """One card per step, filled with this run's numbers."""
+    e = html.escape
+    nodes, links, R = d["nodes"], d["links"], d["result"]
+    name = lambda l: f"{l['frm']} → {l['to']}"
+    eve = next((name(l) for l in links if l["eve"]), None)
+    cards = [
+        ("Your network: " + e(" → ".join(nodes)),
+         f"{len(links)} link{'s' * (len(links) > 1)}, and each one makes its own key with BB84. The message "
+         f"<b>“{e(d['message'][:60])}”</b> is {d['bits']} bits long, so every link needs a key at least that long."
+         + _rows([("Eve", e(eve) if eve else "nobody", "bad" if eve else "ok"),
+                  ("Error correction", "on" if d["correct"] else "off", "ok" if d["correct"] else "warn")])),
+        ("1. Send photons",
+         "Every link sends single photons, each with a random bit and a random filter. We show 10 per link; the "
+         "simulator sends all of them. <b style='color:#C2362F'>Red</b> = changed by Eve, "
+         "<b style='color:#C26A12'>amber</b> = flipped by noise."
+         + _rows([(name(l), f"{l['n']} photons", "") for l in links])),
+        ("2. Compare filters",
+         "Both ends say only which filter they used, never the bit. Where the filters differ the photon is thrown "
+         "away (faded tiles). A random sample of the rest is revealed to <b>check</b> for errors (sky tiles); "
+         "the remainder becomes <b>key</b> (aqua). A red tile is an error."
+         + _rows([(name(l), f"kept {l['sifted']} of {l['n']}", "") for l in links])),
+        ("3. QBER check",
+         "Each tower is the error rate of the checked bits (QBER, Quantum Bit Error Rate). The white ring is the "
+         "11 % limit; the grey ring is the link's usual noise. Clearly above usual means a spy."
+         + _rows([(name(l), f"{l['qber']:.1%} · {e(l['status'])}", "bad" if l["failed"] else "ok") for l in links])),
+        ("4. Fix & shrink the key" if d["correct"] else "4. Raw key (no error correction)",
+         ("Error correction finds and fixes the bits noise flipped. Privacy amplification then shrinks the key "
+          "so Eve's scraps of knowledge vanish, so the bar gets shorter." if d["correct"] else
+          "Error correction is off, so any noise errors stay in the key.")
+         + _rows([(name(l), "key discarded" if l["failed"] else
+                   (f"{l['post']['fixed']} fixed · final {l['post']['final']} bits" if l["post"] else f"raw {l['raw']} bits"),
+                   "bad" if l["failed"] else "ok") for l in links])),
+        ("5. Forward the key",
+         ("Each relay holds two keys. It announces <b>left key XOR right key</b> on the public channel. On its own "
+          f"that reveals nothing, but {e(nodes[-1])} XORs it into its own key and gets {e(nodes[0])}'s key. "
+          "So every relay must be <b>trusted</b>." if len(nodes) > 2 else
+          f"A direct link: {e(nodes[0])} and {e(nodes[-1])} already share the same key, so nothing to forward.")),
+    ]
+    if R == "blocked":
+        why = "; ".join(f"{e(name(l))}: {e(l['status'])}" for l in links if l["failed"])
+        cards.append(("6. Message not sent",
+                      f"The alarm stopped it: {why}. The message never left {e(nodes[0])}, so nothing leaked."
+                      + _rows([("Result", "blocked", "bad")])))
+    else:
+        txt = e(d["received"][:80])
+        head, cls, note = {
+            "ok": ("6. Delivered", "ok", f"The message is locked with a one-time pad (message XOR key) and only the "
+                   f"scrambled bits travel in public. {e(nodes[-1])} unlocks it with the same key."),
+            "garbled": ("6. Delivered, but garbled", "warn", f"All links passed, but without error correction "
+                        f"{d['keyErrors']} of {d['bits']} key bits differ, so parts of the message are wrong."),
+            "ignored": ("6. Alarm ignored", "bad", f"The message was sent anyway with a damaged key: {d['keyErrors']} "
+                        f"of {d['bits']} bits differ, and Eve may know part of it."),
+        }[R]
+        cards.append((head, note + _rows([(f"{nodes[-1]} reads", f"“{txt}”", cls),
+                                         ("Key bits that differ", f"{d['keyErrors']} of {d['bits']}", cls)])))
+    return cards
+
+
+NET_CSS = story.SCROLLY_CSS.replace("#qks", "#qkn") + """<style>
+#qkn .qks-step{height:86vh}
+#qkn .qkn-p{font-size:15px;line-height:1.6}
+#qkn .qkn-rows{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:6px}
+#qkn .qkn-rows li{display:flex;justify-content:space-between;gap:12px;align-items:baseline;font-size:13.5px;
+  background:#E8F6FF;border-radius:10px;padding:7px 10px}
+#qkn .qkn-rows li span{color:#4A6283;font-weight:600}
+#qkn .qkn-rows li b{font-variant-numeric:tabular-nums;text-align:right}
+#qkn .qkn-rows li.ok{background:#E2F7F1}#qkn .qkn-rows li.ok b{color:#0F7B6C}
+#qkn .qkn-rows li.bad{background:#FDE8E7}#qkn .qkn-rows li.bad b{color:#C2362F}
+#qkn .qkn-rows li.warn{background:#FDF0E1}#qkn .qkn-rows li.warn b{color:#A85A0C}
+#qkn .qks-lbl.tag{font-size:11.5px;padding:3px 9px;border-radius:999px;background:rgba(15,123,108,.9)}
+#qkn .qks-lbl.tag.bad{background:rgba(194,54,47,.92)}
+#qkn .qks-lbl.res{font-size:13px;padding:6px 11px;border-radius:12px;background:rgba(15,123,108,.92);max-width:280px;white-space:normal}
+#qkn .qks-lbl.res.bad{background:rgba(194,54,47,.95)}#qkn .qks-lbl.res.warn{background:rgba(168,90,12,.95)}
+#qkn .qks-lbl.mono{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:11.5px;color:#7FE7D6}
+#qkn .qkn-hint{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);color:#9FC9F2;font-size:12px;z-index:1;pointer-events:none}
+#qkn .qks-stage{touch-action:pan-y;cursor:grab}
+</style>"""
+
+# Main-page script (st.html with JavaScript). No HTML tag strings inside: Streamlit drops such scripts.
+NET_JS = r"""<script>
+(() => {
+if (window.__qkNet) window.__qkNet.dispose();          // a rerun replaces the story: free the old WebGL context
+const wrap = document.getElementById('qkn');
+if (!wrap || wrap.dataset.init) return; wrap.dataset.init = '1';
 const D = __DATA__;
-const NS = 'http://www.w3.org/2000/svg', sv = document.getElementById('sv');
-const C = {navy:'#0B3D91', sky:'#3BA7F2', aqua:'#7FE7D6', mist:'#E8F6FF', ink:'#0A2540', muted:'#4A6283',
-           line:'#C5E2F5', red:'#C2362F', redbg:'#FDE8E7', amber:'#C26A12', ok:'#0F7B6C', okbg:'#DDF7F2'};
-const W = 1000, FY = 190, PUB = 72, N = D.nodes.length, span = (W - 180) / (N - 1);
-const nx = D.nodes.map((_, i) => 90 + i * span), nodeW = Math.min(130, span * 0.5);
-const K = Math.max(3, Math.min(10, Math.floor((span - 20) / 38))), cw = (span - 20) / K;
-const STEPS = ['Send photons', 'Compare filters', 'QBER check', D.correct ? 'Fix & shrink key' : 'Raw key',
-               'Forward key', 'Encrypt & deliver'];
-const BAS = b => b ? '×' : '+';
-const pct = v => (100 * v).toFixed(1) + ' %';
-const short = (s, n) => s.length > n ? s.slice(0, n - 1) + '…' : s;
-const STOP = {};
-let SPEED = matchMedia('(prefers-reduced-motion: reduce)').matches ? 40 : 1, BASE = 1, RUN = 0, paused = false;
+const stage = wrap.querySelector('.qks-stage'), steps = [...wrap.querySelectorAll('.qks-step')], S = steps.length;
+const rail = wrap.querySelector('.qks-rail');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const ease = x => 1 - Math.pow(1 - clamp(x), 3);
+const smooth = x => { x = clamp(x); return x * x * (3 - 2 * x); };
+const lerp = (a, b, x) => a + (b - a) * x;
+const scroller = () => document.querySelector('[data-testid="stMain"]') || document.scrollingElement;
+let pos = .5, target = .5, mx = 0, my = 0, px = 0, py = 0, yaw = 0, drag = null, three = null, shown = -1, raf = 0, alive = true;
+window.__qkNet = { dispose() { alive = false; cancelAnimationFrame(raf); if (three) three.dispose(); } };
 
-function el(tag, a = {}, parent = sv) {
-  const e = document.createElementNS(NS, tag);
-  for (const k in a) e.setAttribute(k, a[k]);
-  parent.appendChild(e); return e;
+steps.forEach((s, k) => { const b = document.createElement('button'); b.setAttribute('aria-label', 'Step ' + k);
+  b.onclick = () => jump(k); rail.appendChild(b); });
+function jump(k) { const H = steps[0].offsetHeight || 1;
+  scroller().scrollBy({ top: (k + .5 - target) * H, behavior: reduce ? 'auto' : 'smooth' }); }
+
+wrap.addEventListener('pointermove', e => { const r = stage.getBoundingClientRect();
+  mx = clamp((e.clientX - r.left) / r.width * 2 - 1, -1, 1); my = clamp((e.clientY - r.top) / r.height * 2 - 1, -1, 1);
+  if (drag) { yaw = clamp(drag.yaw + (e.clientX - drag.x) * .006, -1.1, 1.1); } });
+wrap.addEventListener('pointerleave', () => { mx = 0; my = 0; });
+stage.addEventListener('pointerdown', e => { drag = { x: e.clientX, yaw }; stage.style.cursor = 'grabbing'; });
+addEventListener('pointerup', () => { drag = null; stage.style.cursor = ''; });
+
+function measure() { const H = steps[0].offsetHeight || 1;
+  return clamp((stage.getBoundingClientRect().top - steps[0].getBoundingClientRect().top) / H + .5, .5, S - .001); }
+function frame(now) {
+  if (!alive) return; raf = requestAnimationFrame(frame);
+  const r = stage.getBoundingClientRect();
+  if (!r.width || r.bottom < 0 || r.top > innerHeight) return;
+  target = measure(); pos = reduce ? target : pos + (target - pos) * .1;
+  if (!reduce) { px += (mx - px) * .05; py += (my - py) * .05; }
+  if (!drag) yaw *= .97;
+  const k = Math.min(S - 1, Math.floor(target));
+  if (k !== shown) { shown = k; steps.forEach((s, i) => s.classList.toggle('on', i === k));
+    [...rail.children].forEach((b, i) => b.classList.toggle('on', i === k)); }
+  if (three) three.draw(pos, now / 1000);
 }
-function txt(x, y, s, a = {}, parent = sv) { const t = el('text', {x, y, ...a}, parent); t.textContent = s; return t; }
-function steps(on) {
-  document.getElementById('steps').innerHTML = STEPS.map((s, i) =>
-    `<span class="chip ${i < on ? 'done' : i === on ? 'on' : ''}">${i + 1} ${s}</span>`).join('');
+raf = requestAnimationFrame(frame);
+import('https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js').then(T => { if (alive) three = build(T); })
+  .catch(e => { console.error('3-D network view:', e); wrap.querySelector('.qks-fallback').style.display = 'block'; });
+
+function build(T) {
+  const r = new T.WebGLRenderer({ antialias: true, alpha: true });
+  r.setPixelRatio(Math.min(2, devicePixelRatio)); stage.prepend(r.domElement);
+  const scene = new T.Scene(); scene.fog = new T.Fog(0x061c44, 18, 40);
+  const cam = new T.PerspectiveCamera(40, 2, .1, 120);
+  scene.add(new T.AmbientLight(0xffffff, .55));
+  const dl = new T.DirectionalLight(0xffffff, 1.15); dl.position.set(4, 8, 9); scene.add(dl);
+  const C = { navy: 0x0B3D91, sky: 0x3BA7F2, aqua: 0x7FE7D6, red: 0xE5534B, amber: 0xF0A040, white: 0xffffff,
+              green: 0x2BD19A, relay: 0x1C64C8, bob: 0x12489F, dim: 0x5B7FBF, violet: 0x8E8CF5 };
+  const show = (o, s) => { o.visible = s > .01; o.scale.setScalar(Math.max(.001, s)); };
+  const basic = (c, o) => new T.MeshBasicMaterial(o == null ? { color: c } : { color: c, transparent: true, opacity: o, depthWrite: false });
+  const std = (c, em) => new T.MeshStandardMaterial({ color: c, roughness: .4, metalness: .15, emissive: em || 0 });
+
+  const N = D.nodes.length, L = N - 1, span = Math.min(13, 4.4 * L);
+  const X = D.nodes.map((_, i) => -span / 2 + span * i / L), bw = Math.min(1.8, span / L * .42);
+  const mid = j => (X[j] + X[j + 1]) / 2, len = j => X[j + 1] - X[j] - bw;
+
+  const grid = new T.GridHelper(60, 60, 0x3BA7F2, 0x2a5aa8); grid.material.transparent = true; grid.material.opacity = .15;
+  grid.position.y = -.8; scene.add(grid);
+  const NP = 600, pts = new Float32Array(NP * 3);
+  for (let i = 0; i < NP; i++) { pts[i * 3] = (Math.random() - .5) * 44; pts[i * 3 + 1] = Math.random() * 13 - 2; pts[i * 3 + 2] = -Math.random() * 22 + 5; }
+  const fg = new T.BufferGeometry(); fg.setAttribute('position', new T.BufferAttribute(pts, 3));
+  const field = new T.Points(fg, new T.PointsMaterial({ color: C.aqua, size: .07, transparent: true, opacity: .65, depthWrite: false }));
+  scene.add(field);
+
+  // stations
+  const nodeMats = D.nodes.map((_, i) => std(i === 0 ? C.navy : i === L ? C.bob : C.relay));
+  D.nodes.forEach((_, i) => { const m = new T.Mesh(new T.BoxGeometry(bw, .95, .95), nodeMats[i]); m.position.x = X[i];
+    m.add(new T.LineSegments(new T.EdgesGeometry(m.geometry), new T.LineBasicMaterial({ color: C.aqua, transparent: true, opacity: .8 })));
+    scene.add(m); });
+  // fibres
+  const fib = D.links.map((l, j) => { const m = new T.Mesh(new T.CylinderGeometry(.04, .04, len(j), 12), basic(C.sky, .7));
+    m.rotation.z = Math.PI / 2; m.position.x = mid(j); scene.add(m); return m; });
+  // public channel high above, with flowing dots
+  const PY = 2.9;
+  const pub = new T.Mesh(new T.CylinderGeometry(.03, .03, span + bw, 12), basic(C.violet, .55)); pub.rotation.z = Math.PI / 2; pub.position.y = PY; scene.add(pub);
+  const flow = [...Array(6)].map(() => { const m = new T.Mesh(new T.SphereGeometry(.05, 10, 8), basic(C.violet)); scene.add(m); return m; });
+  // Eve
+  const ej = D.links.findIndex(l => l.eve);
+  const eve = new T.Group(), eveBody = new T.Mesh(new T.OctahedronGeometry(.4), std(C.red, 0x5a0d09)),
+        eveRing = new T.Mesh(new T.TorusGeometry(.6, .025, 8, 48), basic(C.red, .6));
+  const eveTap = new T.Mesh(new T.CylinderGeometry(.018, .018, 1.25, 8), basic(C.red, .5)); eveTap.position.y = -.75;
+  eve.add(eveBody, eveRing, eveTap);
+  eve.position.set(ej >= 0 ? mid(ej) : 0, 1.4, 0); eve.visible = ej >= 0; scene.add(eve);
+
+  // photons, tiles, towers, key bars per link
+  const sph = new T.SphereGeometry(.13, 20, 14), halo = new T.SphereGeometry(.26, 20, 14), barG = new T.BoxGeometry(.48, .05, .05);
+  const tileG = new T.BoxGeometry(.17, .17, .05);
+  const ang = d => Math.PI / 2 - d * Math.PI / 180;     // 0° = | (vertical), 90° = —
+  const L3 = D.links.map((l, j) => {
+    const ph = l.ph.map(() => { const g = new T.Group(), c = new T.Mesh(sph, basic(C.sky)), h = new T.Mesh(halo, basic(C.sky, .22)),
+      b = new T.Mesh(barG, basic(C.white)); g.add(h, c, b); g.userData = { c, h, b }; scene.add(g); return g; });
+    const gap = Math.min(.22, len(j) / (l.ph.length + 1));
+    const tiles = l.ph.map((p, i) => { const col = p.m && p.x ? C.red : p.u === 'check' ? C.sky : p.u === 'key' ? C.aqua : C.dim;
+      const m = new T.Mesh(tileG, basic(col, p.u === 'drop' ? .25 : .95)); m.position.set(mid(j) + (i - (l.ph.length - 1) / 2) * gap, .62, 0);
+      scene.add(m); return m; });
+    const hgt = clamp(l.qber / .25) * 2.2 + .04;
+    const tower = new T.Mesh(new T.CylinderGeometry(.2, .2, 1, 24), std(l.failed ? C.red : C.green, l.failed ? 0x4a0a07 : 0x0b4a3a));
+    tower.position.set(mid(j), 0, -.9); scene.add(tower);
+    const lim = new T.Mesh(new T.TorusGeometry(.34, .025, 8, 40), basic(C.white, .9)); lim.rotation.x = Math.PI / 2;
+    lim.position.set(mid(j), -.8 + .11 / .25 * 2.2, -.9); scene.add(lim);
+    const base = new T.Mesh(new T.TorusGeometry(.3, .02, 8, 40), basic(0xB8C7DD, .8)); base.rotation.x = Math.PI / 2;
+    base.position.set(mid(j), -.8 + clamp(l.baseline / .25) * 2.2, -.9); scene.add(base);
+    const keyBar = new T.Mesh(new T.BoxGeometry(1, .2, .2), std(l.failed ? C.red : C.aqua, l.failed ? 0x4a0a07 : 0x1f5f55));
+    keyBar.position.set(mid(j), 1.05, 0); scene.add(keyBar);
+    return { l, j, ph, tiles, tower, hgt, lim, base, keyBar };
+  });
+  const maxRaw = Math.max(...D.links.map(l => l.raw), 1);
+  const relays = D.nodes.slice(1, -1).map((_, i) => i + 1);
+  const bub = relays.map(() => { const g = new T.Group(); g.add(new T.Mesh(new T.SphereGeometry(.22, 20, 14), basic(C.aqua)),
+    new T.Mesh(new T.SphereGeometry(.4, 20, 14), basic(C.aqua, .2))); scene.add(g); return g; });
+  const packet = new T.Mesh(new T.BoxGeometry(.42, .42, .42), std(C.violet, 0x2b2670)); scene.add(packet);
+  const pktEdge = new T.LineSegments(new T.EdgesGeometry(packet.geometry), new T.LineBasicMaterial({ color: C.white })); packet.add(pktEdge);
+  const fj = D.links.findIndex(l => l.failed);
+  const wall = new T.Mesh(new T.TorusGeometry(.55, .07, 10, 40), basic(C.red)); wall.rotation.y = Math.PI / 2;
+  wall.position.set(fj >= 0 ? X[fj] + bw / 2 + .35 : 0, 0, 0); scene.add(wall);
+  const recvGlow = new T.Mesh(new T.SphereGeometry(1.1, 24, 16), basic(D.result === 'ok' ? C.green : D.result === 'blocked' ? C.red : C.amber, .18));
+  recvGlow.position.x = X[L]; scene.add(recvGlow);
+
+  // labels
+  const labels = [];
+  function label(txt, small, cls) { const d = document.createElement('div'); d.className = 'qks-lbl ' + (cls || ''); d.append(txt);
+    if (small) { const s = document.createElement('small'); s.textContent = small; d.append(s); } stage.appendChild(d); labels.push(d); return d; }
+  const v = new T.Vector3();
+  function place(d, x, y, z, on) { d.style.opacity = on ? 1 : 0; if (!on) return; v.set(x, y, z).project(cam);
+    d.style.left = ((v.x + 1) / 2 * stage.clientWidth) + 'px'; d.style.top = ((1 - v.y) / 2 * stage.clientHeight) + 'px'; }
+  const nodeL = D.nodes.map((n, i) => label(n, i === 0 ? 'sender' : i === L ? 'receiver' : 'trusted relay'));
+  const eveL = label('Eve', 'on this fibre', 'eve');
+  const pubL = label('', 'public channel (internet): anyone can listen');
+  const tagL = D.links.map(l => label((l.qber * 100).toFixed(1) + ' %', '', 'tag' + (l.failed ? ' bad' : '')));
+  const keyL = D.links.map(l => label(l.failed ? 'key discarded' : l.post ? 'final ' + l.post.final + ' bits' : 'raw ' + l.raw + ' bits', '', 'tag' + (l.failed ? ' bad' : '')));
+  const bubL = relays.map(() => label('K ⊕ K', '', 'mono'));
+  const pktL = label((D.cipher || '').slice(0, 16) + '…', '', 'mono');
+  const resL = label(D.result === 'blocked' ? 'NOT SENT: link blocked' : (D.result === 'ok' ? 'Delivered: ' : D.result === 'garbled' ? 'Garbled: ' : 'Alarm ignored: ') +
+    '“' + D.received.slice(0, 48) + '”', '', 'res' + (D.result === 'ok' ? '' : D.result === 'garbled' ? ' warn' : ' bad'));
+
+  const P = [
+    [[0, 6.2, 12 + span * .45], [0, 1, 0]],
+    [[-span * .3, 1.6, 7.4], [span * .12, .15, 0]],
+    [[0, 3.4, 8.6 + span * .2], [0, .6, 0]],
+    [[span * .12, 2.3, 8.8 + span * .25], [0, .6, -.6]],
+    [[0, 3.6, 8.6 + span * .25], [0, 1, 0]],
+    [[0, 2.6, 9.6 + span * .25], [0, 1.9, 0]],
+    [[0, 4.2, 10.5 + span * .3], [0, 1.4, 0]],
+  ];
+  const look = new T.Vector3(), off = new T.Vector3();
+  function resize() { const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return;
+    r.setSize(w, h, false); cam.aspect = w / h;
+    // desktop: the card covers the left ~42 %, so centre the scene in the free right part and fit it there
+    const wide = w >= 760, fit = wide ? .5 / .29 : 1.15;
+    cam.fov = Math.max(40, 2 * Math.atan((span / 2 + 1.8) * fit / (8.6 + span * .2) / cam.aspect) * 180 / Math.PI);
+    if (wide) cam.setViewOffset(w, h, -w * .21, 0, w, h); else cam.setViewOffset(w, h, 0, h * .17, w, h);
+    cam.updateProjectionMatrix(); }
+  const ro = new ResizeObserver(resize); ro.observe(stage); resize();
+  const travel = (i, u, s0, d) => clamp((u - s0 - i * .045) / d);
+
+  function draw(p, clock) {
+    const k = Math.min(S - 1, Math.floor(p)), u = p - k, w = smooth((u - .55) / .45), A = P[k], B = P[Math.min(S - 1, k + 1)];
+    look.set(lerp(A[1][0], B[1][0], w), lerp(A[1][1], B[1][1], w), lerp(A[1][2], B[1][2], w));
+    off.set(lerp(A[0][0], B[0][0], w) + px * .9, lerp(A[0][1], B[0][1], w) - py * .45, lerp(A[0][2], B[0][2], w)).sub(look);
+    off.applyAxisAngle(new T.Vector3(0, 1, 0), yaw); cam.position.copy(look).add(off); cam.lookAt(look);
+    if (!reduce) { field.rotation.y = clock * .01; eveRing.rotation.x = clock * 1.2; eveBody.rotation.y = clock; }
+    flow.forEach((f, i) => { f.visible = !reduce; f.position.set(-span / 2 + (((clock * .12 + i / 6) % 1)) * span, PY, 0); });
+
+    const checked = k >= 3;
+    fib.forEach((f, j) => f.material.color.setHex(!checked ? C.sky : D.links[j].failed ? C.red : C.green));
+    L3.forEach(o => { o.ph.forEach(q => show(q, 0)); o.tiles.forEach(t => show(t, 0)); o.tower.visible = o.lim.visible = o.base.visible = false; o.keyBar.visible = false; });
+    bub.forEach(b => show(b, 0)); packet.visible = false; wall.visible = false; recvGlow.visible = false;
+    const lab = { tag: false, key: false, bub: false, pkt: false, res: false };
+
+    if (k === 1) L3.forEach(o => o.l.ph.forEach((p0, i) => { const x = travel(i, u, .05, .5), q = o.ph[i];
+      show(q, x > 0 && x < 1 ? 1 : 0); q.position.set(X[o.j] + bw / 2 + len(o.j) * x, 0, 0);
+      const changed = p0.t && Math.abs(p0.e - p0.s) > 1, deg = x < .5 ? p0.s : x < .75 ? p0.e : p0.r;
+      q.userData.b.rotation.z = ang(deg);
+      const col = changed && x > .5 ? C.red : p0.f && x > .75 ? C.amber : C.sky;
+      q.userData.c.material.color.setHex(col); q.userData.h.material.color.setHex(col); }));
+    if (k === 2) L3.forEach(o => o.tiles.forEach((t, i) => { const a = ease((u - .05 - i * .035) / .2); show(t, a);
+      t.position.y = .62 + (1 - a) * .6; }));
+    if (k === 3) { L3.forEach(o => { o.tower.visible = o.lim.visible = true; o.base.visible = o.l.baseline > .001;
+      const g = ease((u - .05) / .4); o.tower.scale.set(1, o.hgt * g + .001, 1); o.tower.position.y = -.8 + o.hgt * g / 2; }); lab.tag = u > .3; }
+    if (k === 4) { L3.forEach(o => { const b = o.keyBar, full = len(o.j) * .85 * o.l.raw / maxRaw; b.visible = true;
+      const fin = o.l.post && o.l.post.ok ? len(o.j) * .85 * o.l.post.final / maxRaw : full, g = ease((u - .15) / .4);
+      b.scale.set(Math.max(.05, o.l.failed ? full : lerp(full, fin, g)), 1, 1);
+      b.position.y = o.l.failed ? 1.05 - g * 1.3 : 1.05; b.rotation.z = o.l.failed ? g * .5 : 0; }); lab.key = u > .2; }
+    if (k === 5) relays.forEach((ri, i) => { const b = bub[i], up = ease((u - .05) / .3), go = ease((u - .38) / .35), dn = ease((u - .76) / .18);
+      show(b, dn < 1 ? 1 : 0); b.position.set(lerp(X[ri], X[L], go), lerp(.5, PY, up) - (PY - .5) * dn, 0); lab.bub = u < .92; });
+    if (k === 6) {
+      recvGlow.visible = u > .7 || D.result === 'blocked'; lab.res = u > .55;
+      if (D.result === 'blocked') { packet.visible = true; packet.position.set(X[0], 1 + Math.sin(clock * 3) * .05, 0);
+        wall.visible = true; recvGlow.visible = false; lab.res = u > .2; }
+      else { const up = ease((u - .05) / .18), go = ease((u - .25) / .38), dn = ease((u - .65) / .14);
+        packet.visible = dn < 1; packet.position.set(lerp(X[0], X[L], go), lerp(.6, PY, up) - (PY - .6) * dn, 0);
+        packet.rotation.set(reduce ? 0 : clock, reduce ? 0 : clock * 1.3, 0); lab.pkt = packet.visible && up > .5; }
+    }
+    if (k === 0 && !reduce) nodeMats.forEach((m, i) => m.emissive.setHex(Math.sin(clock * 2 - i) > .6 ? 0x123a7a : 0));
+    else nodeMats.forEach(m => m.emissive.setHex(0));
+
+    D.nodes.forEach((_, i) => place(nodeL[i], X[i], -.95, 0, true));
+    place(eveL, eve.position.x, 2.1, 0, eve.visible); place(pubL, 0, PY + .35, 0, k >= 5);
+    L3.forEach(o => { place(tagL[o.j], mid(o.j), -.8 + o.hgt + .45, -.9, lab.tag); place(keyL[o.j], mid(o.j), 1.5, 0, lab.key); });
+    relays.forEach((_, i) => place(bubL[i], bub[i].position.x, bub[i].position.y + .5, 0, lab.bub && bub[i].visible));
+    place(pktL, packet.position.x, packet.position.y + .55, 0, lab.pkt);
+    place(resL, D.result === 'blocked' ? X[0] : X[L], 1.75, 0, lab.res);
+    r.render(scene, cam);
+  }
+  return { draw, dispose() { ro.disconnect(); r.dispose(); r.forceContextLoss(); r.domElement.remove(); labels.forEach(d => d.remove()); } };
 }
-function caption(html) { document.getElementById('cap').innerHTML = html; }
-const esc = s => s.replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+})();
+</script>"""
 
-async function run() {
-  const me = ++RUN;
-  document.getAnimations().forEach(a => a.cancel());
-  sv.innerHTML = ''; paused = false; document.getElementById('play').textContent = 'Pause';
-  const anim = (e, kf, ms, o = {}) => {
-    const a = e.animate(kf, {duration: ms, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards', ...o});
-    a.playbackRate = SPEED; return a.finished;
-  };
-  const hold = el('g');
-  const wait = ms => anim(hold, [{opacity: 1}, {opacity: 1}], ms);
-  const W8 = async p => { try { await p; } catch (e) {} if (me !== RUN) throw STOP; };
-  const fadeIn = (e, ms = 400) => anim(e, [{opacity: 0}, {opacity: 1}], ms);
-  const box0 = (e, o = 'center') => { e.style.transformBox = 'fill-box'; e.style.transformOrigin = o; return e; };
-  const grow = (e, from, ms) => anim(box0(e, 'left center'), [{transform: `scaleX(${from})`}, {transform: 'scaleX(1)'}], ms);
-  const pop = (e, ms = 450) => anim(box0(e), [{opacity: 0, transform: 'scale(.6)'}, {opacity: 1, transform: 'scale(1)'}],
-                                    ms, {easing: 'cubic-bezier(.34,1.56,.64,1)'});
-  try {
-    // ---------- scene: public channel, fibres, stations
-    const pub = el('g', {opacity: 0});
-    el('line', {x1: nx[0], y1: PUB, x2: nx[N - 1], y2: PUB, stroke: C.line, 'stroke-width': 2, 'stroke-dasharray': '6 6'}, pub);
-    txt((nx[0] + nx[N - 1]) / 2, PUB - 10, 'public channel (internet): anyone can listen', {'text-anchor': 'middle', 'font-size': 12, fill: C.muted}, pub);
-    const fib = [], linkG = [];
-    for (let i = 0; i < N - 1; i++) {
-      const g = el('g', {opacity: 0}); linkG.push(g);
-      fib.push(el('line', {x1: nx[i], y1: FY, x2: nx[i + 1], y2: FY, stroke: C.sky, 'stroke-width': 3, 'stroke-linecap': 'round'}, g));
-      txt((nx[i] + nx[i + 1]) / 2, FY + 24, 'quantum fibre', {'text-anchor': 'middle', 'font-size': 11, fill: C.muted}, g);
-    }
-    const nodeG = D.nodes.map((name, i) => {
-      const g = el('g', {opacity: 0});
-      el('rect', {x: nx[i] - nodeW / 2, y: FY - 22, width: nodeW, height: 44, rx: 12, fill: i === 0 || i === N - 1 ? C.navy : '#fff',
-                  stroke: C.navy, 'stroke-width': 2}, g);
-      txt(nx[i], FY + 5, short(name, Math.max(6, Math.floor(nodeW / 8.5))), {'text-anchor': 'middle', 'font-size': 14,
-          'font-weight': 700, fill: i === 0 || i === N - 1 ? '#fff' : C.navy}, g);
-      txt(nx[i], FY - 30, i === 0 ? 'sender' : i === N - 1 ? 'receiver' : 'trusted relay',
-          {'text-anchor': 'middle', 'font-size': 11, fill: C.muted}, g);
-      return g;
-    });
-    steps(0);
-    caption(`<b>${esc(D.nodes[0])}</b> wants to send a secret message to <b>${esc(D.nodes[N - 1])}</b>` +
-            (N > 2 ? ` through ${N - 2} trusted relay${N > 3 ? 's' : ''}` : '') +
-            `. Every neighbouring pair is joined by a <b>quantum fibre</b> (for photons) and everyone shares the <b>public internet</b>.`);
-    await W8(fadeIn(pub)); for (const g of nodeG) await W8(fadeIn(g, 260)); for (const g of linkG) await W8(fadeIn(g, 260));
-    await W8(wait(900));
 
-    // ---------- 1. photons
-    const eveL = D.links.findIndex(l => l.eve);
-    caption(`<b>Step 1.</b> Each link runs BB84 on its own: the left station sends single photons with a random bit and a random filter. ` +
-            `Showing ${K} of ${D.links[0].n} photons per link.` +
-            (eveL >= 0 ? ` <b style="color:${C.red}">Eve</b> taps ${esc(D.links[eveL].frm)} → ${esc(D.links[eveL].to)}: ` +
-             `she measures with her own random filter and sends a new photon. A wrong guess changes it (red).` : ''));
-    let eveG = null, eveF = null;
-    if (eveL >= 0) {
-      const ex = (nx[eveL] + nx[eveL + 1]) / 2;
-      eveG = el('g', {opacity: 0});
-      el('line', {x1: ex, y1: 140, x2: ex, y2: FY - 4, stroke: C.red, 'stroke-width': 2, 'stroke-dasharray': '3 3'}, eveG);
-      el('rect', {x: ex - 34, y: 112, width: 68, height: 28, rx: 14, fill: C.redbg, stroke: C.red, 'stroke-width': 1.5}, eveG);
-      txt(ex - 10, 131, 'Eve', {'text-anchor': 'middle', 'font-size': 13, 'font-weight': 800, fill: C.red}, eveG);
-      eveF = txt(ex + 18, 132, '', {'text-anchor': 'middle', 'font-size': 16, 'font-weight': 800, fill: C.red}, eveG);
-      await W8(pop(eveG));
-    }
-    const filt = D.links.map((l, i) => ({
-      a: txt(nx[i] + nodeW / 2 + 18, FY - 12, '', {'text-anchor': 'middle', 'font-size': 15, 'font-weight': 800, fill: C.navy}),
-      b: txt(nx[i + 1] - nodeW / 2 - 18, FY - 12, '', {'text-anchor': 'middle', 'font-size': 15, 'font-weight': 800, fill: C.navy})}));
-    const rowY = 262;
-    txt(nx[0] - 4, rowY + 4, 'sent', {'text-anchor': 'end', 'font-size': 11, fill: C.muted});
-    txt(nx[0] - 4, rowY + 26, 'read', {'text-anchor': 'end', 'font-size': 11, fill: C.muted});
-    const cards = D.links.map(() => []);
-
-    async function photon(li, k, p) {
-      const x0 = nx[li] + nodeW / 2 + 6, x1 = nx[li + 1] - nodeW / 2 - 6, xm = (x0 + x1) / 2, xq = x0 + 0.78 * (x1 - x0);
-      const g = el('g'), ring = el('circle', {r: 10, fill: '#fff', stroke: C.sky, 'stroke-width': 2.5}, g);
-      const bar = el('line', {x1: 0, y1: -7, x2: 0, y2: 7, stroke: C.navy, 'stroke-width': 2.5, 'stroke-linecap': 'round', transform: `rotate(${p.s})`}, g);
-      const at = x => `translate(${x}px, ${FY}px)`;
-      filt[li].a.textContent = BAS(p.ab);
-      const moveTo = (a, b, ms) => anim(g, [{transform: at(a)}, {transform: at(b)}], ms, {easing: 'linear'});
-      g.style.transform = at(x0);
-      await W8(moveTo(x0, xm, 800));
-      if (D.links[li].eve && p.t) {
-        eveF.textContent = BAS(p.eb);
-        anim(box0(eveG), [{transform: 'scale(1)'}, {transform: 'scale(1.08)'}, {transform: 'scale(1)'}], 300);
-        await W8(wait(220));
-        if (p.e !== p.s) { bar.setAttribute('transform', `rotate(${p.e})`); ring.setAttribute('stroke', C.red); bar.setAttribute('stroke', C.red); }
-      }
-      await W8(moveTo(xm, xq, 450));
-      if (p.f) {
-        bar.setAttribute('transform', `rotate(${p.r})`); ring.setAttribute('stroke', C.amber);
-        anim(box0(ring), [{transform: 'scale(1)'}, {transform: 'scale(1.5)'}, {transform: 'scale(1)'}], 300);
-      }
-      await W8(moveTo(xq, x1, 350));
-      filt[li].b.textContent = BAS(p.bb);
-      anim(g, [{opacity: 1}, {opacity: 0}], 250);
-      const cx = nx[li] + 10 + (k + 0.5) * cw, c = el('g', {opacity: 0});
-      const rect = el('rect', {x: cx - cw / 2 + 2, y: rowY - 14, width: cw - 4, height: 48, rx: 8, fill: C.mist, stroke: C.line}, c);
-      txt(cx, rowY + 4, BAS(p.ab) + ' ' + p.a, {'text-anchor': 'middle', 'font-size': 13, 'font-weight': 700, fill: C.navy, class: 'mono'}, c);
-      const bt = txt(cx, rowY + 26, BAS(p.bb) + ' ' + p.b, {'text-anchor': 'middle', 'font-size': 13, 'font-weight': 700, fill: C.ink, class: 'mono'}, c);
-      cards[li][k] = {c, rect, bt, p, cx};
-      await W8(fadeIn(c, 250));
-    }
-    const jobs = [];
-    for (let k = 0; k < K; k++) {
-      D.links.forEach((l, li) => { if (l.ph[k]) jobs.push(photon(li, k, l.ph[k])); });
-      await W8(wait(330));
-    }
-    await W8(Promise.all(jobs));
-    await W8(wait(700));
-
-    // ---------- 2. compare filters (sifting)
-    steps(1);
-    caption(`<b>Step 2.</b> Both ends say <b>only their filters</b> out loud on the public channel, never the bits. ` +
-            `Where the filters differ, the bit is a coin toss, so that photon is thrown away (faded). About half survive: ` +
-            D.links.map(l => `${l.sifted} of ${l.n}`).join(', ') + '.');
-    for (const row of cards) for (const q of row) if (q) {
-      if (!q.p.m) anim(q.c, [{opacity: 1}, {opacity: 0.18}], 600);
-      else q.rect.setAttribute('stroke', C.sky);
-    }
-    await W8(wait(1800));
-    caption(`They then reveal a random <b>sample</b> of the kept bits (“check”) to count errors; the rest become the <b>key</b>. ` +
-            `A red card is a bit Bob read wrong even though the filters matched.`);
-    for (const row of cards) for (const q of row) if (q && q.p.m) {
-      const tag = txt(q.cx, rowY + 50, q.p.u === 'check' ? 'check' : 'key', {'text-anchor': 'middle', 'font-size': 10.5,
-                      'font-weight': 700, fill: q.p.u === 'check' ? C.sky : C.ok}, q.c);
-      fadeIn(tag, 300);
-      if (q.p.x) {
-        q.rect.setAttribute('fill', C.redbg); q.rect.setAttribute('stroke', C.red); q.bt.setAttribute('fill', C.red);
-        if (q.p.u === 'key') q.rect.setAttribute('stroke-dasharray', '4 3');
-        anim(q.rect, [{opacity: .3}, {opacity: 1}, {opacity: .3}, {opacity: 1}], 900);
-      }
-    }
-    await W8(wait(2200));
-
-    // ---------- 3. QBER meter
-    steps(2);
-    caption(`<b>Step 3.</b> QBER = wrong ÷ checked, over <b>all</b> checked bits of the real run (` +
-            D.links.map(l => l.checked).join(', ') + ` bits). Above <b>11 %</b> the key is unsafe. ` +
-            `Each link is also compared with its usual noise level, so a spy is caught even below 11 %.`);
-    const MAXQ = 0.35;
-    const meters = D.links.map((l, i) => {
-      const x0 = nx[i] + 18, w = span - 36, y = 352, g = el('g', {opacity: 0});
-      txt(x0, y - 8, 'QBER', {'font-size': 11, 'font-weight': 700, fill: C.muted}, g);
-      const val = txt(x0 + w, y - 8, '', {'text-anchor': 'end', 'font-size': 13, 'font-weight': 800, fill: C.navy}, g);
-      el('rect', {x: x0, y, width: w, height: 12, rx: 6, fill: C.mist}, g);
-      const fill = el('rect', {x: x0, y, width: 0, height: 12, rx: 6, fill: C.sky}, g);
-      const lx = x0 + w * 0.11 / MAXQ;
-      el('line', {x1: lx, y1: y - 4, x2: lx, y2: y + 16, stroke: C.ink, 'stroke-width': 1.5, 'stroke-dasharray': '3 2'}, g);
-      txt(lx, y + 28, '11 % limit', {'text-anchor': 'middle', 'font-size': 10, fill: C.ink}, g);
-      if (l.baseline > 0.002) {
-        const bx = x0 + w * Math.min(l.baseline, MAXQ) / MAXQ;
-        el('line', {x1: bx, y1: y - 4, x2: bx, y2: y + 16, stroke: C.muted, 'stroke-width': 1.5}, g);
-        txt(bx, y - 8, 'usual', {'text-anchor': 'middle', 'font-size': 10, fill: C.muted}, g);
-      }
-      return {g, fill, val, x0, w, y, l};
-    });
-    for (const m of meters) await W8(fadeIn(m.g, 250));
-    await W8(Promise.all(meters.map(async m => {
-      const q = isNaN(m.l.qber) ? 0 : m.l.qber;
-      if (m.l.failed) m.fill.setAttribute('fill', C.red);
-      m.fill.setAttribute('width', Math.max(2, m.w * Math.min(q, MAXQ) / MAXQ));
-      await grow(m.fill, 0, 1400);
-      m.val.textContent = pct(q);
-    })));
-    meters.forEach((m, i) => {
-      const bad = m.l.failed, g = el('g', {opacity: 0});
-      const label = short(m.l.status, Math.floor(m.w / 6.4));
-      const tw = Math.min(m.w, 14 + label.length * 6.6);
-      el('rect', {x: m.x0 + m.w / 2 - tw / 2, y: m.y + 36, width: tw, height: 24, rx: 12, fill: bad ? C.redbg : C.okbg}, g);
-      txt(m.x0 + m.w / 2, m.y + 52, label, {'text-anchor': 'middle', 'font-size': 11.5, 'font-weight': 700, fill: bad ? C.red : C.ok}, g);
-      pop(g);
-      fib[i].setAttribute('stroke', bad ? C.red : C.navy);
-      if (bad) { anim(fib[i], [{opacity: 1}, {opacity: .35}, {opacity: 1}], 500, {iterations: 3}); }
-    });
-    await W8(wait(2400));
-
-    // ---------- 4. error correction + privacy amplification
-    steps(3);
-    caption(D.correct
-      ? `<b>Step 4.</b> <b>Error correction</b> compares block parities in public to find and fix bits that noise flipped. ` +
-        `<b>Privacy amplification</b> then shrinks the key with a random hash, so anything Eve learned is erased.`
-      : `<b>Step 4.</b> Error correction is <b>off</b>: each link uses its raw key as it is, with any noise errors still inside.`);
-    const maxRaw = Math.max(...D.links.map(l => l.raw), 1);
-    await W8(Promise.all(D.links.map(async (l, i) => {
-      const x0 = nx[i] + 18, w = span - 36, y = 432, g = el('g', {opacity: 0});
-      const wRaw = w * l.raw / maxRaw;
-      const bar = el('rect', {x: x0, y, width: wRaw, height: 12, rx: 6, fill: l.failed ? C.line : C.aqua}, g);
-      const lab = txt(x0, y + 30, `raw key ${l.raw} bits`, {'font-size': 11.5, 'font-weight': 600, fill: C.ink}, g);
-      await fadeIn(g, 300);
-      if (l.failed) {
-        el('line', {x1: x0, y1: y + 6, x2: x0 + wRaw, y2: y + 6, stroke: C.red, 'stroke-width': 2}, g);
-        lab.textContent = 'key discarded'; lab.setAttribute('fill', C.red); return;
-      }
-      if (D.correct && l.post && l.post.ok) {
-        await anim(hold, [{opacity: 1}, {opacity: 1}], 500);
-        const wFin = Math.max(4, w * l.post.final / maxRaw);
-        bar.setAttribute('width', wFin);
-        await grow(bar, wRaw / wFin, 1300);
-        lab.textContent = `${l.post.fixed} fixed · ${l.post.leaked} leaked · final ${l.post.final} bits`;
-      }
-    })));
-    await W8(wait(1800));
-
-    // ---------- 5. key forwarding
-    steps(4);
-    const blocked = D.result === 'blocked';
-    if (N > 2 && !blocked) {
-      caption(`<b>Step 5.</b> Each relay announces <b>left key XOR right key</b> on the public channel. ` +
-              `On its own it reveals nothing, but <b>${esc(D.nodes[N - 1])}</b> XORs it into its own key and ends up with ` +
-              `<b>${esc(D.nodes[0])}</b>'s key. That is why relays must be <b>trusted</b>: they see the keys.`);
-      await W8(Promise.all(nx.slice(1, -1).map(async (x, j) => {
-        const g = el('g'); el('rect', {x: -30, y: -12, width: 60, height: 24, rx: 12, fill: C.navy}, g);
-        txt(0, 5, 'K ⊕ K', {'text-anchor': 'middle', 'font-size': 12, 'font-weight': 700, fill: '#fff', class: 'mono'}, g);
-        const at = (a, b) => `translate(${a}px, ${b}px)`;
-        await anim(g, [{transform: at(x, FY - 34), opacity: 0}, {transform: at(x, PUB), opacity: 1}], 700);
-        await anim(g, [{transform: at(x, PUB)}, {transform: at(nx[N - 1], PUB)}], 1100 + 200 * j, {easing: 'ease-in-out'});
-        await anim(g, [{transform: at(nx[N - 1], PUB), opacity: 1}, {transform: at(nx[N - 1], FY - 30), opacity: 0}], 500);
-      })));
-    } else {
-      caption(blocked ? `<b>Step 5.</b> A link failed, so there is no shared key to forward.`
-                      : `<b>Step 5.</b> Direct link: ${esc(D.nodes[0])} and ${esc(D.nodes[N - 1])} already share the key.`);
-      await W8(wait(1500));
-    }
-
-    // ---------- 6. encrypt and deliver
-    steps(5);
-    const box = (x, y, s, fill, color, mono = false) => {
-      const g = el('g', {opacity: 0}), w = 170;
-      const bx = Math.min(Math.max(x - w / 2, 4), W - w - 4);
-      const r = el('rect', {x: bx, y, width: w, height: 30, rx: 10, fill, stroke: color, 'stroke-width': 1.5}, g);
-      const t = txt(bx + w / 2, y + 20, s, {'text-anchor': 'middle', 'font-size': 12, 'font-weight': 700, fill: color, class: mono ? 'mono' : ''}, g);
-      return {g, t, r};
-    };
-    const src = box(nx[0], 108, '“' + short(D.message, 20) + '”', '#fff', C.navy);
-    caption(`<b>Step 6.</b> One-time pad: message bits XOR key bits = <b>ciphertext</b>. Only the ciphertext travels on the public channel.`);
-    await W8(fadeIn(src.g));
-    await W8(wait(900));
-    src.t.textContent = D.cipher.slice(0, 18) + '…'; src.t.setAttribute('class', 'mono');
-    await W8(anim(src.g, [{opacity: .3}, {opacity: 1}], 500));
-    if (blocked) {
-      const bad = D.links.filter(l => l.failed).map(l => `${esc(l.frm)} → ${esc(l.to)}`).join(', ');
-      await W8(wait(500));
-      src.r.setAttribute('fill', C.red); src.r.setAttribute('stroke', C.red);
-      src.t.setAttribute('fill', '#fff'); src.t.setAttribute('class', ''); src.t.textContent = 'NOT SENT: link blocked';
-      await W8(pop(src.g));
-      caption(`<b style="color:${C.red}">Message not sent.</b> The alarm on ${bad} stopped the transfer: no key was trusted, so nothing leaks to Eve.`);
-    } else {
-      const env = el('g'), at = (a, b) => `translate(${a}px, ${b}px)`;
-      el('rect', {x: -40, y: -11, width: 80, height: 22, rx: 11, fill: C.sky}, env);
-      txt(0, 4, 'ciphertext', {'text-anchor': 'middle', 'font-size': 11, 'font-weight': 700, fill: '#fff'}, env);
-      await W8(anim(env, [{transform: at(nx[0], 108), opacity: 0}, {transform: at(nx[0], PUB), opacity: 1}], 600));
-      await W8(anim(env, [{transform: at(nx[0], PUB)}, {transform: at(nx[N - 1], PUB)}], 1600, {easing: 'ease-in-out'}));
-      await W8(anim(env, [{transform: at(nx[N - 1], PUB), opacity: 1}, {transform: at(nx[N - 1], 120), opacity: 0}], 500));
-      const good = D.result === 'ok';
-      const dst = box(nx[N - 1], 108, '“' + short(D.received, 20) + '”', good ? C.okbg : '#FFF1DF', good ? C.ok : C.amber);
-      await W8(pop(dst.g));
-      caption(good
-        ? `<b style="color:${C.ok}">Delivered.</b> ${esc(D.nodes[N - 1])} XORs the ciphertext with the same key and reads “${esc(short(D.message, 60))}”. Key bits that differ: 0 of ${D.bits}.`
-        : D.result === 'ignored'
-          ? `<b style="color:${C.amber}">Alarm ignored.</b> The key was damaged (${D.keyErrors} of ${D.bits} bits differ), so the message arrives garbled, and Eve may know part of it.`
-          : `<b style="color:${C.amber}">Garbled.</b> All links passed, but without error correction ${D.keyErrors} of ${D.bits} key bits differ, so parts of the message are wrong.`);
-    }
-    steps(6);
-  } catch (e) { if (e !== STOP) console.error(e); }
-  if (me === RUN && SPEED > 8) setSpeed(BASE);
-}
-
-function setSpeed(s) {
-  SPEED = s; document.getAnimations().forEach(a => { if (a.playState !== 'finished') a.updatePlaybackRate(s); });
-  document.getElementById('speed').textContent = 'Speed ' + (s > 8 ? '1' : s) + '×';
-}
-document.getElementById('speed').onclick = () => { BASE = BASE === 1 ? 2 : BASE === 2 ? 0.5 : 1; setSpeed(BASE); };
-document.getElementById('skip').onclick = () => setSpeed(60);
-document.getElementById('replay').onclick = () => run();
-document.getElementById('play').onclick = e => {
-  paused = !paused; e.target.textContent = paused ? 'Play' : 'Pause';
-  document.getAnimations().forEach(a => { if (paused && a.playState === 'running') a.pause();
-                                           else if (!paused && a.playState === 'paused') a.play(); });
-};
-steps(-1);
-caption('The simulation starts when this panel is on screen.');
-let started = false;
-new IntersectionObserver(es => { if (!started && es.some(x => x.isIntersecting)) { started = true; run(); } })
-  .observe(document.getElementById('app'));
-</script></body></html>"""
+def network3d_html(net, statuses, message, eve_link, correct, ignore):
+    d = network_data(net, statuses, message, eve_link, correct, ignore)
+    cards = "".join(f'<section class="qks-step"><div class="qks-card"><h3>{h}</h3><div class="qkn-p">{b}</div></div></section>'
+                    for h, b in _cards(d))
+    # "<" escaped so a typed message can never put a tag into the script
+    blob = json.dumps(d).replace("<", "\\u003c")
+    return (NET_CSS + '<div id="qkn"><div class="qks-stage"><div class="qks-rail" aria-label="Steps"></div>'
+            '<div class="qkn-hint">Scroll to play the run · drag to turn the view</div>'
+            '<div class="qks-fallback">The 3-D view needs an internet connection (three.js). The cards still show the run.</div>'
+            '</div><div class="qks-steps">' + cards + '</div></div>' + NET_JS.replace("__DATA__", blob))
