@@ -216,9 +216,9 @@ st.html(story.transition_js(), unsafe_allow_javascript=True)
 # ---------------------------------------------------------------- 0. start here
 with tabs[0]:
     st.subheader("Start here: what is this lab about?")
-    st.markdown("No physics needed. Watch the one-minute film first (use **Next** to go at your own pace), "
-                "then read the short sections below. Every chapter after this one lets you try it yourself.")
-    st.iframe(story.intro_html())
+    st.markdown("No physics needed. **Scroll** through the story below: the 3-D scene moves with you, and two "
+                "scenes let you try things yourself. Then read the short sections underneath.")
+    st.html(story.scrolly_html(), unsafe_allow_javascript=True)
     with st.container(key="start_text"):
         for head, body in story.START_MD:
             st.markdown(f"#### {head}")

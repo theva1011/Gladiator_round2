@@ -121,7 +121,7 @@ START_MD = [
      "picks random bits and filters and applies the rule of quantum physics for each measurement "
      "(the **Born rule**: chance of reading 0 = cos²(photon angle − filter angle)).\n"
      "- **Streamlit**: turns the Python program into this website, with sliders and buttons.\n"
-     "- **Matplotlib**: draws the graphs. **three.js**: draws the 3-D film at the top of this page.\n\n"
+     "- **Matplotlib**: draws the graphs. **three.js**: draws the 3-D scroll story at the top of this page.\n\n"
      "This is a **simulation**: no real lasers or fibres. It follows the same rules of physics, so it shows what "
      "real QKD does and why it is secure."),
     ("8. Your route through the lab",
@@ -129,128 +129,224 @@ START_MD = [
      + "".join(f"| **{c[1]}** | {c[2]} |\n" for c in CHAPTERS[1:])),
 ]
 
-INTRO_HTML = r"""<!doctype html><html><head><meta charset="utf-8">
-<style>
-:root{--navy:#0B3D91;--deep:#061E4A;--sky:#3BA7F2;--aqua:#7FE7D6;--mist:#E8F6FF;--ink:#0A2540;--muted:#4A6283;--line:#C5E2F5}
-*{box-sizing:border-box}
-body{margin:0;font-family:'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',sans-serif;color:var(--ink);background:transparent}
-.wrap{background:#fff;border:1px solid var(--line);border-radius:18px;padding:14px;box-shadow:0 4px 18px -10px rgba(11,61,145,.35)}
-.top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:10px}
-.chips{display:flex;flex-wrap:wrap;gap:6px}
-.chip{border:1px solid transparent;background:var(--mist);color:var(--muted);border-radius:999px;padding:5px 11px;font-weight:600;font-size:12px;font-family:inherit;cursor:pointer;transition:background .2s,color .2s}
-.chip:hover{border-color:var(--line)}
-.chip.on{background:var(--navy);color:#fff}
-.chip.done{color:var(--navy)}
-.ctl{display:flex;gap:6px}
-.ctl button{border:1px solid var(--line);background:#fff;color:var(--navy);border-radius:10px;padding:6px 12px;font-weight:600;font-size:13px;font-family:inherit;cursor:pointer}
-.ctl button.main{background:var(--navy);color:#fff;border-color:var(--navy);min-width:74px}
-.ctl button:hover{border-color:var(--sky)}
-button:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
-.stage{position:relative;height:min(380px,62vw);min-height:240px;border-radius:14px;overflow:hidden;background:radial-gradient(120% 90% at 50% 40%,#0E3C86 0%,var(--deep) 70%)}
-canvas{display:block;width:100%;height:100%}
-.lbl{position:absolute;transform:translate(-50%,-50%);font-size:12px;font-weight:700;color:#fff;white-space:nowrap;pointer-events:none;transition:opacity .35s;text-shadow:0 1px 6px rgba(0,0,0,.5)}
-.lbl small{display:block;font-weight:500;color:#9FC9F2;font-size:11px;text-align:center}
-.lbl.eve{color:#FFB4AE}
-#meter{position:absolute;left:16px;top:14px;width:230px;background:rgba(6,30,74,.85);border:1px solid rgba(159,201,242,.3);border-radius:12px;padding:10px 12px;color:#fff;font-size:12px;opacity:0;transition:opacity .4s}
-#meter .bar{position:relative;height:10px;background:rgba(255,255,255,.12);border-radius:6px;margin-top:8px;overflow:hidden}
-#meter .fill{position:absolute;inset:0 auto 0 0;width:0;background:#E5534B;border-radius:6px}
-#meter .lim{position:absolute;top:0;bottom:0;left:44%;border-left:2px dashed #fff}
-#meter b{font-variant-numeric:tabular-nums}
-@media (max-width:560px){#meter{left:8px;right:8px;top:auto;bottom:8px;width:auto;padding:6px 10px}}
-#fallback{position:absolute;inset:0;display:none;align-items:center;justify-content:center;color:#CFE8FB;font-size:14px;padding:20px;text-align:center}
-.cap{padding:14px 4px 2px;min-height:118px}
-.cap h3{margin:0 0 6px;font-size:20px;letter-spacing:-.01em;color:var(--navy)}
-.cap p{margin:0;font-size:15.5px;line-height:1.55;max-width:75ch}
-.cap code{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:13px;background:var(--mist);border-radius:6px;padding:2px 6px;color:var(--ink);display:inline-block;margin-top:8px}
-.prog{height:3px;background:var(--mist);border-radius:3px;margin-top:10px;overflow:hidden}
-.prog i{display:block;height:100%;width:0;background:var(--sky)}
-</style></head><body>
-<div class="wrap">
-  <div class="top"><div class="chips" id="chips"></div>
-    <div class="ctl"><button id="back" aria-label="Previous scene">Back</button><button class="main" id="play">Pause</button><button id="next" aria-label="Next scene">Next</button><button id="again">Replay</button></div></div>
-  <div class="stage" id="stage"><div id="fallback">The 3-D view could not load (it needs an internet connection for three.js). The captions below tell the same story.</div>
-    <div id="meter">Errors Bob finds in the sample: <b id="mv">0 %</b><div class="bar"><div class="fill" id="mf"></div><div class="lim"></div></div><div style="margin-top:6px;color:#9FC9F2">dashed line = 11 % limit</div></div>
-  </div>
-  <div class="cap" aria-live="polite"><h3 id="ct"></h3><p id="cp"></p></div>
-  <div class="prog"><i id="pg"></i></div>
-</div>
-<script type="module">
-const SCENES = __SCENES__;
-const DUR = 8, N = SCENES.length, reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const $ = id => document.getElementById(id);
-let t = 0, playing = true, last = null, visible = true, three = null;
+SCENES = [
+    dict(title="Alice wants to send Bob a secret",
+         text="A message on the internet travels through cables and Wi-Fi that anyone can tap. "
+              "Whatever goes over the wire can be <b>copied</b> without anyone noticing."),
+    dict(title="Lock it with a key",
+         text="A <b>key</b> is a random list of 0s and 1s that only Alice and Bob know. Mixing the message with it "
+              "(<b>XOR</b>: flip the bit wherever the key has a 1) scrambles it; the same key unscrambles it."
+              "<br><code>message 0100 1101 XOR key 1011 0010 = 1111 1111</code>"),
+    dict(title="But how do they share the key?",
+         text="If Alice sends the key as an ordinary signal, <b>Eve</b> (the eavesdropper) can copy every bit on "
+              "the way. Alice and Bob would never know, and Eve could read every message."),
+    dict(title="Send each bit on a single photon",
+         text="A <b>photon</b> is the smallest packet of light. Light also wiggles in a direction, its "
+              "<b>polarisation</b>, shown by the white bar: <b>|</b> or <b>—</b> on the straight (+) setting, "
+              "<b>/</b> or <b>\\</b> on the diagonal (×) setting. The direction holds the bit."),
+    dict(title="Reading a photon needs the right filter",
+         text="Bob reads each photon through a <b>filter</b>. <b style='color:#0F7B6C'>Right filter</b> (photon "
+              "turns aqua): he reads the exact bit. <b style='color:#C26A12'>Wrong filter</b> (amber): a coin toss, "
+              "<b>and the photon is changed</b>. Nobody can copy an unknown photon first."),
+    dict(title="A spy leaves fingerprints",
+         text="Eve must guess filters too, so she changes some photons (<b style='color:#C2362F'>red</b>). "
+              "Alice and Bob compare a small sample in public. Too many errors (above <b>11 %</b>) and they "
+              "throw the key away. Eve gains nothing."),
+    dict(title="That is Quantum Key Distribution (QKD)",
+         text="Alice and Bob end up with the <b>same secret key</b>, and physics guarantees a spy would have been "
+              "noticed. The next chapters show exactly how, starting with <b>BB84</b>, photon by photon."),
+]
 
-const chips = $('chips');
-SCENES.forEach((s, i) => { const b = document.createElement('button'); b.className = 'chip'; b.textContent = (i + 1) + ' ' + s.chip;
-  b.onclick = () => { t = i * DUR + .01; playing = true; sync(); }; chips.appendChild(b); });
-$('play').onclick = () => { if (t >= N * DUR - .01) t = 0; playing = !playing; sync(); };
-$('back').onclick = () => { t = Math.max(0, (Math.floor(t / DUR) - 1) * DUR + .01); sync(); };
-$('next').onclick = () => { t = Math.min(N * DUR - .01, (Math.floor(t / DUR) + 1) * DUR + .01); sync(); };
-$('again').onclick = () => { t = 0; playing = true; sync(); };
-let shown = -1;
-function sync() {
-  const k = Math.min(N - 1, Math.floor(t / DUR));
-  if (k !== shown) { shown = k; $('ct').textContent = SCENES[k].title; $('cp').innerHTML = SCENES[k].text;
-    [...chips.children].forEach((c, i) => { c.className = 'chip' + (i === k ? ' on' : i < k ? ' done' : ''); }); }
-  $('play').textContent = playing ? 'Pause' : 'Play';
-  $('pg').style.width = (100 * t / (N * DUR)) + '%';
+# extra controls inside a scene's card (scene index -> HTML); the script below reads them by class name
+_EXTRA = {
+    4: '<div class="qks-try"><span>Try it. Pick Bob\'s filter:</span>'
+       '<button class="qks-pick" data-f="+" aria-pressed="false">+ straight</button>'
+       '<button class="qks-pick" data-f="x" aria-pressed="false">× diagonal</button></div>'
+       '<p class="qks-out" id="qks-fres">Bob is switching filters at random. Pick one to fix it.</p>',
+    5: '<div class="qks-try"><label for="qks-eve">Try it. Eve listens to <b id="qks-evev">100 %</b> of photons</label>'
+       '<input type="range" id="qks-eve" min="0" max="100" step="5" value="100"></div>'
+       '<p class="qks-out" id="qks-eres"></p>',
+    6: '<button class="qks-go">Start chapter 2: BB84 <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">'
+       '<path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" '
+       'stroke-linejoin="round"/></svg></button>',
 }
-new IntersectionObserver(e => { visible = e[0].isIntersecting; }).observe($('stage'));
-document.addEventListener('visibilitychange', () => { last = null; });
 
+SCROLLY_CSS = """<style>
+#qks{position:relative;margin:6px 0 10px;--top:64px;--h:calc(100vh - 92px)}
+#qks .qks-stage{position:sticky;top:var(--top);height:var(--h);border-radius:22px;overflow:hidden;
+  background:radial-gradient(110% 95% at 66% 38%,#0F428F 0%,#082457 48%,#051838 100%);box-shadow:0 22px 44px -24px rgba(6,30,74,.75)}
+#qks canvas{display:block;width:100%;height:100%}
+#qks .qks-lbl{position:absolute;transform:translate(-50%,-50%);font-size:12.5px;font-weight:700;color:#fff;white-space:nowrap;
+  pointer-events:none;transition:opacity .35s;text-shadow:0 1px 8px rgba(0,0,0,.6);text-align:center}
+#qks .qks-lbl small{display:block;font-weight:500;color:#9FC9F2;font-size:11px}
+#qks .qks-lbl.eve{color:#FFB4AE}
+#qks .qks-rail{position:absolute;right:18px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:12px;z-index:3}
+#qks .qks-rail button{width:11px;height:11px;padding:0;border-radius:50%;border:1.5px solid rgba(207,232,251,.7);background:transparent;cursor:pointer;
+  transition:background .25s,transform .25s}
+#qks .qks-rail button.on{background:#7FE7D6;border-color:#7FE7D6;transform:scale(1.35)}
+#qks .qks-rail button:hover{border-color:#fff}
+#qks .qks-meter{position:absolute;right:48px;top:18px;width:240px;background:rgba(5,24,56,.86);border:1px solid rgba(159,201,242,.3);
+  border-radius:14px;padding:11px 13px;color:#fff;font-size:12.5px;opacity:0;transition:opacity .4s;z-index:2}
+#qks .qks-meter .bar{position:relative;height:10px;background:rgba(255,255,255,.12);border-radius:6px;margin-top:8px;overflow:hidden}
+#qks .qks-meter .fill{position:absolute;inset:0 auto 0 0;width:0;background:#7FE7D6;border-radius:6px;transition:width .3s,background .3s}
+#qks .qks-meter .lim{position:absolute;top:0;bottom:0;left:44%;border-left:2px dashed #fff}
+#qks .qks-meter b{font-variant-numeric:tabular-nums}
+#qks .qks-meter .note{margin-top:6px;color:#9FC9F2}
+#qks .qks-steps{position:relative;margin-top:calc(-1 * var(--h));padding-bottom:42vh;pointer-events:none;z-index:2}
+#qks .qks-step{height:94vh;display:flex;align-items:center;padding:0 30px}
+#qks .qks-card{pointer-events:auto;width:min(410px,42%);background:rgba(255,255,255,.97);color:#0A2540;border-radius:18px;padding:22px 24px;
+  box-shadow:0 24px 48px -22px rgba(0,0,0,.6);opacity:.45;transform:translateY(10px) scale(.985);
+  transition:opacity .35s ease-out,transform .55s cubic-bezier(.16,1,.3,1)}
+#qks .qks-step.on .qks-card{opacity:1;transform:none}
+#qks .qks-card h3{margin:0 0 8px;font-size:21px;line-height:1.25;letter-spacing:-.01em;color:#0B3D91}
+#qks .qks-card p{margin:0;font-size:15.5px;line-height:1.6}
+#qks .qks-card code{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12.5px;background:#E8F6FF;border-radius:6px;padding:3px 7px;
+  display:inline-block;margin-top:10px}
+#qks .qks-card.hero{background:transparent;box-shadow:none;color:#fff;width:min(560px,52%);padding:0 0 0 12px}
+#qks .qks-card.hero h3{font-size:clamp(30px,4vw,52px);line-height:1.08;letter-spacing:-.03em;color:#fff;font-weight:800;margin-bottom:14px}
+#qks .qks-card.hero p{font-size:17px;color:#CFE8FB;max-width:36ch}
+#qks .qks-cue,#qks .qks-go{margin-top:20px;display:inline-flex;align-items:center;gap:8px;border:0;border-radius:12px;padding:11px 18px;
+  font-weight:700;font-size:14.5px;line-height:1;font-family:inherit;cursor:pointer}
+#qks .qks-cue{background:#7FE7D6;color:#0A2540}
+#qks .qks-cue svg{animation:qksBob 1.6s ease-in-out infinite}
+#qks .qks-go{background:#0B3D91;color:#fff}
+#qks .qks-go:hover{background:#12489F}
+#qks .qks-try{margin-top:14px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:14px;font-weight:600;color:#4A6283}
+#qks .qks-try label{width:100%}
+#qks .qks-try input[type=range]{width:100%;accent-color:#0B3D91}
+#qks .qks-pick{border:1px solid #C5E2F5;background:#fff;color:#0B3D91;border-radius:10px;padding:7px 12px;font-weight:700;font-size:13.5px;line-height:1;font-family:inherit;cursor:pointer}
+#qks .qks-pick[aria-pressed=true]{background:#0B3D91;border-color:#0B3D91;color:#fff}
+#qks .qks-out{margin-top:10px!important;font-size:14px!important;color:#0A2540;background:#E8F6FF;border-radius:10px;padding:9px 11px}
+#qks button:focus-visible,#qks input:focus-visible{outline:2px solid #3BA7F2;outline-offset:2px}
+#qks .qks-fallback{position:absolute;inset:auto 0 18px 0;text-align:center;color:#9FC9F2;font-size:13px;display:none}
+@keyframes qksBob{50%{transform:translateY(4px)}}
+@media (max-width:760px){
+  #qks{--top:56px;--h:calc(100vh - 76px)}
+  #qks .qks-step{align-items:flex-end;padding:0 12px 16px;height:100vh}
+  #qks .qks-step.hero-step{align-items:flex-start;padding-top:28px}
+  #qks .qks-card,#qks .qks-card.hero{width:100%}
+  #qks .qks-card{padding:16px 18px}
+  #qks .qks-card p{font-size:14.5px}
+  #qks .qks-rail{right:10px;gap:9px}
+  #qks .qks-meter{right:34px;left:12px;width:auto;top:12px}
+}
+@media (prefers-reduced-motion: reduce){#qks .qks-card{transition:opacity .2s}#qks .qks-cue svg{animation:none}}
+</style>"""
+
+# Runs in the main page (st.html with JavaScript). It must not contain HTML tag strings: Streamlit drops such scripts.
+SCROLLY_JS = r"""<script>
+(() => {
+const wrap = document.getElementById('qks');
+if (!wrap || wrap.dataset.init) return; wrap.dataset.init = '1';
+const stage = wrap.querySelector('.qks-stage'), steps = [...wrap.querySelectorAll('.qks-step')], S = steps.length;
+const rail = wrap.querySelector('.qks-rail'), meter = wrap.querySelector('.qks-meter');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const ease = x => 1 - Math.pow(1 - clamp(x), 3);
-const POL = { '|': Math.PI / 2, '—': 0, '/': Math.PI / 4, '\\': 3 * Math.PI / 4 };
-const SEQ = ['|', '/', '—', '\\', '|', '/'];        // Alice's photons
-const BOBF = ['+', '+', '×', '+', '×', '×'];        // Bob's filter per photon (filters scene)
-const EVEHIT = [false, true, false, true, false, false];  // photons Eve changes (spy scene)
+const smooth = x => { x = clamp(x); return x * x * (3 - 2 * x); };
+const scroller = () => document.querySelector('[data-testid="stMain"]') || document.scrollingElement;
+let pos = 0, target = 0, mx = 0, my = 0, px = 0, py = 0, three = null, shown = -1;
+let pick = null, eveF = 1;
+
+// rail of dots: one per step, click to jump there
+steps.forEach((s, k) => { const b = document.createElement('button'); b.setAttribute('aria-label', k ? 'Scene ' + k : 'Opening');
+  b.onclick = () => jump(k); rail.appendChild(b); });
+function jump(k) { const H = steps[0].offsetHeight || 1;
+  scroller().scrollBy({ top: (k + .5 - target) * H, behavior: reduce ? 'auto' : 'smooth' }); }
+wrap.querySelector('.qks-cue').onclick = () => jump(1);
+wrap.querySelector('.qks-go').onclick = () => { const b = document.querySelector('.st-key-nextch_1 button'); if (b) b.click(); };
+
+// interaction 1: Bob's filter
+const fres = wrap.querySelector('#qks-fres');
+wrap.querySelectorAll('.qks-pick').forEach(b => b.onclick = () => {
+  pick = pick === b.dataset.f ? null : b.dataset.f;
+  wrap.querySelectorAll('.qks-pick').forEach(o => o.setAttribute('aria-pressed', String(o.dataset.f === pick)));
+  fres.textContent = !pick ? 'Bob is switching filters at random. Pick one to fix it.'
+    : pick === '+' ? 'Filter +: the 3 straight photons (| and —) are read exactly. The 3 diagonal ones become coin tosses and are changed.'
+                   : 'Filter ×: the 3 diagonal photons (/ and \\) are read exactly. The 3 straight ones become coin tosses and are changed.';
+});
+// interaction 2: how much Eve listens
+const eve = wrap.querySelector('#qks-eve'), eres = wrap.querySelector('#qks-eres'), evev = wrap.querySelector('#qks-evev');
+function eveText() {
+  eveF = eve.value / 100; const q = eveF * 25, qs = q.toFixed(1).replace('.0', '') + ' %';
+  evev.textContent = eve.value + ' %';
+  eres.textContent = 'Errors Alice and Bob find: about ' + qs + '. ' +
+    (q > 11 ? 'Above 11 %: the key is thrown away, Eve gets nothing.'
+     : q > 0 ? 'Under 11 %: the simple rule misses her. The QBER study chapter shows how a baseline test still catches her.'
+             : 'No spy, no extra errors: the key is kept.');
+  meter.querySelector('b').textContent = qs;
+  meter.querySelector('.fill').style.width = (q * 4) + '%';
+  meter.querySelector('.fill').style.background = q > 11 ? '#E5534B' : '#7FE7D6';
+}
+eve.oninput = eveText; eveText();
+
+// pointer parallax
+wrap.addEventListener('pointermove', e => { const r = stage.getBoundingClientRect();
+  mx = clamp((e.clientX - r.left) / r.width * 2 - 1, -1, 1); my = clamp((e.clientY - r.top) / r.height * 2 - 1, -1, 1); });
+wrap.addEventListener('pointerleave', () => { mx = 0; my = 0; });
+
+function measure() { const H = steps[0].offsetHeight || 1;
+  // + .5: a card sits centred in the stage at the middle of its scene
+  return clamp((stage.getBoundingClientRect().top - steps[0].getBoundingClientRect().top) / H + .5, .5, S - .001); }
 
 function frame(now) {
-  if (last != null && playing && visible) { t += (now - last) / 1000; if (t >= N * DUR) { t = N * DUR - .001; playing = false; } }
-  last = now;
-  sync();
-  if (three) three.draw(t, now / 1000);
   requestAnimationFrame(frame);
+  const r = stage.getBoundingClientRect();
+  if (!r.width || r.bottom < 0 || r.top > innerHeight) return;
+  target = measure();
+  pos = reduce ? target : pos + (target - pos) * .1;
+  if (!reduce) { px += (mx - px) * .05; py += (my - py) * .05; }
+  const k = Math.min(S - 1, Math.floor(target));
+  if (k !== shown) { shown = k; steps.forEach((s, i) => s.classList.toggle('on', i === k));
+    [...rail.children].forEach((b, i) => b.classList.toggle('on', i === k)); }
+  if (three) three.draw(pos, now / 1000);
 }
-
-try {
-  const T = await import('https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js');
-  three = build(T);
-} catch (e) { $('fallback').style.display = 'flex'; }
 requestAnimationFrame(frame);
 
+import('https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js').then(T => { three = build(T); })
+  .catch(() => { wrap.querySelector('.qks-fallback').style.display = 'block'; });
+
 function build(T) {
-  const stage = $('stage');
   const r = new T.WebGLRenderer({ antialias: true, alpha: true });
   r.setPixelRatio(Math.min(2, devicePixelRatio)); stage.prepend(r.domElement);
-  const scene = new T.Scene();
-  const cam = new T.PerspectiveCamera(38, 2, .1, 100);
+  const scene = new T.Scene(); scene.fog = new T.Fog(0x061c44, 16, 34);
+  const cam = new T.PerspectiveCamera(40, 2, .1, 100);
   scene.add(new T.AmbientLight(0xffffff, .55));
-  const dl = new T.DirectionalLight(0xffffff, 1.1); dl.position.set(3, 6, 8); scene.add(dl);
+  const dl = new T.DirectionalLight(0xffffff, 1.15); dl.position.set(4, 7, 8); scene.add(dl);
   const C = { navy: 0x0B3D91, sky: 0x3BA7F2, aqua: 0x7FE7D6, red: 0xE5534B, amber: 0xF0A040, white: 0xffffff, bob: 0x12489F };
+  const lerp = (a, b, x) => a + (b - a) * x;
+  const show = (o, s) => { o.visible = s > .01; o.scale.setScalar(Math.max(.001, s)); };
+
+  const grid = new T.GridHelper(40, 40, 0x3BA7F2, 0x2a5aa8);
+  grid.material.transparent = true; grid.material.opacity = .16; grid.position.y = -.75; scene.add(grid);
+
+  // drifting photon field
+  const NP = 520, pts = new Float32Array(NP * 3);
+  for (let i = 0; i < NP; i++) { pts[i * 3] = (Math.random() - .5) * 34; pts[i * 3 + 1] = Math.random() * 12 - 2; pts[i * 3 + 2] = -Math.random() * 18 + 4; }
+  const fieldGeo = new T.BufferGeometry(); fieldGeo.setAttribute('position', new T.BufferAttribute(pts, 3));
+  const field = new T.Points(fieldGeo, new T.PointsMaterial({ color: C.aqua, size: .07, transparent: true, opacity: .7, depthWrite: false }));
+  scene.add(field);
 
   function station(x, color) {
     const g = new T.Group();
-    const m = new T.Mesh(new T.BoxGeometry(2, 1, 1), new T.MeshStandardMaterial({ color, roughness: .45, metalness: .1 }));
-    g.add(m); g.add(new T.LineSegments(new T.EdgesGeometry(m.geometry), new T.LineBasicMaterial({ color: C.aqua, transparent: true, opacity: .7 })));
+    const m = new T.Mesh(new T.BoxGeometry(2, 1, 1), new T.MeshStandardMaterial({ color, roughness: .45, metalness: .15 }));
+    g.add(m, new T.LineSegments(new T.EdgesGeometry(m.geometry), new T.LineBasicMaterial({ color: C.aqua, transparent: true, opacity: .75 })));
     g.position.x = x; scene.add(g); return g;
   }
   station(-5, C.navy); station(5, C.bob);
-  const fibre = new T.Mesh(new T.CylinderGeometry(.035, .035, 8, 12), new T.MeshBasicMaterial({ color: C.sky, transparent: true, opacity: .55 }));
+  const fibre = new T.Mesh(new T.CylinderGeometry(.035, .035, 8, 12), new T.MeshBasicMaterial({ color: C.sky, transparent: true, opacity: .6 }));
   fibre.rotation.z = Math.PI / 2; scene.add(fibre);
+  const pulse = new T.Mesh(new T.SphereGeometry(.07, 12, 8), new T.MeshBasicMaterial({ color: C.aqua })); scene.add(pulse);
 
-  const eve = new T.Group();
+  const eveG = new T.Group();
   const eveBody = new T.Mesh(new T.OctahedronGeometry(.42), new T.MeshStandardMaterial({ color: C.red, roughness: .35, emissive: 0x5a0d09 }));
   const eveRing = new T.Mesh(new T.TorusGeometry(.62, .025, 8, 48), new T.MeshBasicMaterial({ color: C.red, transparent: true, opacity: .6 }));
-  eve.add(eveBody, eveRing); eve.position.set(0, 1.9, 0); scene.add(eve);
+  eveG.add(eveBody, eveRing); eveG.position.set(0, 1.9, 0); scene.add(eveG);
   const tap = new T.Mesh(new T.CylinderGeometry(.02, .02, 1.5, 8), new T.MeshBasicMaterial({ color: C.red, transparent: true, opacity: .5 }));
   tap.position.set(0, 1.05, 0); scene.add(tap);
 
-  const msg = new T.Mesh(new T.BoxGeometry(.7, .45, .08), new T.MeshStandardMaterial({ color: C.white, roughness: .6 }));
-  scene.add(msg);
-  // key bits: cubes above both stations, travelling copies and Eve's ghost copies
-  const KEY = [1, 0, 1, 1, 0, 0, 1, 0];
-  const cube = new T.BoxGeometry(.26, .26, .26);
+  const msg = new T.Mesh(new T.BoxGeometry(.7, .45, .08), new T.MeshStandardMaterial({ color: C.white, roughness: .6 })); scene.add(msg);
+  const KEY = [1, 0, 1, 1, 0, 0, 1, 0], cube = new T.BoxGeometry(.26, .26, .26);
   const bitMat = b => new T.MeshStandardMaterial({ color: b ? C.aqua : 0x5B7FBF, emissive: b ? 0x1f5f55 : 0x0a1f45 });
   const mkRow = () => KEY.map(b => { const m = new T.Mesh(cube, bitMat(b)); scene.add(m); return m; });
   const keyA = mkRow(), keyB = mkRow(), keyT = mkRow();
@@ -259,17 +355,20 @@ function build(T) {
   function photon() {
     const g = new T.Group();
     const core = new T.Mesh(new T.SphereGeometry(.17, 24, 16), new T.MeshBasicMaterial({ color: C.sky }));
-    const halo = new T.Mesh(new T.SphereGeometry(.34, 24, 16), new T.MeshBasicMaterial({ color: C.sky, transparent: true, opacity: .22 }));
+    const halo = new T.Mesh(new T.SphereGeometry(.34, 24, 16), new T.MeshBasicMaterial({ color: C.sky, transparent: true, opacity: .22, depthWrite: false }));
     const bar = new T.Mesh(new T.BoxGeometry(.62, .06, .06), new T.MeshBasicMaterial({ color: C.white }));
     g.add(halo, core, bar); g.userData = { core, halo, bar }; scene.add(g); return g;
   }
-  const ph = SEQ.map(photon);
+  const POL = { '|': Math.PI / 2, '-': 0, '/': Math.PI / 4, '\\': 3 * Math.PI / 4 };
+  const SEQ = ['|', '/', '-', '\\', '|', '/'], BOBF = ['+', '+', 'x', '+', 'x', 'x'];
+  const ph = SEQ.map(() => photon());
   const tint = (p, c) => { p.userData.core.material.color.setHex(c); p.userData.halo.material.color.setHex(c); };
+  const hero = photon(); hero.position.set(1.2, 1.6, 1);
 
   const filt = new T.Group();
   filt.add(new T.Mesh(new T.TorusGeometry(.55, .045, 10, 48), new T.MeshStandardMaterial({ color: C.aqua, emissive: 0x1f5f55 })));
   const fx = new T.Group(); [0, Math.PI / 2].forEach(a => { const s = new T.Mesh(new T.BoxGeometry(.9, .05, .05), new T.MeshBasicMaterial({ color: C.aqua })); s.rotation.z = a; fx.add(s); });
-  filt.add(fx); filt.position.set(3.4, 0, 0); filt.rotation.y = -.5; scene.add(filt);
+  filt.add(fx); filt.position.set(3.4, 0, 0); filt.rotation.y = -.35; scene.add(filt);
 
   const lock = new T.Group();
   const shackle = new T.Mesh(new T.TorusGeometry(.28, .06, 10, 32, Math.PI), new T.MeshStandardMaterial({ color: C.aqua, emissive: 0x1f5f55 }));
@@ -277,113 +376,112 @@ function build(T) {
   lock.add(shackle, new T.Mesh(new T.BoxGeometry(.75, .55, .25), new T.MeshStandardMaterial({ color: C.aqua, emissive: 0x1f5f55 })));
   lock.position.set(0, 1.7, 0); scene.add(lock);
 
-  // HTML labels projected from 3-D points
   const labels = {};
-  function label(id, html, cls) { const d = document.createElement('div'); d.className = 'lbl ' + (cls || ''); d.innerHTML = html; stage.appendChild(d); labels[id] = d; }
-  label('a', 'Alice<small>sender</small>'); label('b', 'Bob<small>receiver</small>'); label('e', 'Eve<small>eavesdropper</small>', 'eve');
-  label('f', '<small>optical fibre</small>'); label('flt', 'filter +');
+  function label(id, a, b, cls) { const d = document.createElement('div'); d.className = 'qks-lbl ' + (cls || '');
+    d.append(a); if (b) { const s = document.createElement('small'); s.textContent = b; d.append(s); } stage.appendChild(d); labels[id] = d; }
+  label('a', 'Alice', 'sender'); label('b', 'Bob', 'receiver'); label('e', 'Eve', 'eavesdropper', 'eve');
+  label('f', '', 'optical fibre'); label('flt', 'filter +', '');
   const v = new T.Vector3();
-  function place(id, x, y, z, on) {
-    const d = labels[id]; d.style.opacity = on ? 1 : 0; if (!on) return;
-    v.set(x, y, z).project(cam);
-    d.style.left = ((v.x + 1) / 2 * stage.clientWidth) + 'px'; d.style.top = ((1 - v.y) / 2 * stage.clientHeight) + 'px';
-  }
+  function place(id, x, y, z, on) { const d = labels[id]; d.style.opacity = on ? 1 : 0; if (!on) return;
+    v.set(x, y, z).project(cam); d.style.left = ((v.x + 1) / 2 * stage.clientWidth) + 'px'; d.style.top = ((1 - v.y) / 2 * stage.clientHeight) + 'px'; }
 
-  function resize() { const w = stage.clientWidth, h = stage.clientHeight; r.setSize(w, h, false); cam.aspect = w / h;
-    // keep both stations (x = ±6.2) in view at any width
-    cam.fov = Math.max(38, 2 * Math.atan(6.4 / (9.6 * cam.aspect)) * 180 / Math.PI); cam.updateProjectionMatrix(); }
+  // camera pose per step: [position, look-at]
+  const P = [
+    [[0, 5.2, 17], [0, 1.2, 0]],      // opening
+    [[-1.5, 2.4, 10.5], [-.5, .6, 0]], // message
+    [[0, 3, 10.5], [0, .8, 0]],        // key
+    [[0, 3.6, 9], [0, 1.2, 0]],        // Eve copies
+    [[-6.5, 1.1, 5.2], [0, .1, 0]],    // along the fibre
+    [[6.6, 1.3, 5.4], [3.2, 0, 0]],    // close on Bob's filter
+    [[0, 2.7, 8.8], [0, .9, 0]],       // Eve measures
+    [[0, 3.4, 12.5], [0, .8, 0]],      // QKD
+  ];
+  const look = new T.Vector3();
+  function resize() { const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return;
+    r.setSize(w, h, false); cam.aspect = w / h;
+    // fit both stations across the width; desktop leaves room for the cards on the left
+    cam.fov = Math.max(40, 2 * Math.atan((w >= 760 ? 8.4 : 6.6) / (10 * cam.aspect)) * 180 / Math.PI);
+    if (w >= 760) cam.setViewOffset(w, h, -w * .12, 0, w, h); else cam.setViewOffset(w, h, 0, h * .17, w, h);
+    cam.updateProjectionMatrix(); }
   new ResizeObserver(resize).observe(stage); resize();
+  const travel = (i, u, start, len) => clamp((u - start - i * .07) / len);
+  const rows = s => KEY.forEach((b, i) => { show(keyA[i], s); keyA[i].position.set(-6.05 + i * .3, 1.0, 0);
+    show(keyB[i], s); keyB[i].position.set(3.95 + i * .3, 1.0, 0); });
 
-  const show = (o, s) => { o.visible = s > .01; o.scale.setScalar(Math.max(.001, s)); };
-  const lerp = (a, b, x) => a + (b - a) * x;
-  const travel = (i, u, start, len) => clamp((u - start - i * .09) / len);
+  return { draw(p, clock) {
+    const k = Math.min(S - 1, Math.floor(p)), u = p - k, s = k - 1;
+    const w = smooth((u - .55) / .45), A = P[k], B = P[Math.min(S - 1, k + 1)];
+    cam.position.set(lerp(A[0][0], B[0][0], w) + px * .9, lerp(A[0][1], B[0][1], w) - py * .45, lerp(A[0][2], B[0][2], w));
+    look.set(lerp(A[1][0], B[1][0], w), lerp(A[1][1], B[1][1], w), lerp(A[1][2], B[1][2], w)); cam.lookAt(look);
+    if (!reduce) { field.rotation.y = clock * .012; field.position.y = Math.sin(clock * .2) * .2; }
 
-  return { draw(tt, clock) {
-    const k = Math.min(N - 1, Math.floor(tt / DUR)), u = (tt - k * DUR) / DUR, end = k === N - 1 ? ease(u) : 0;
-    const drift = reduce ? 0 : Math.sin(clock * .25) * .9;
-    cam.position.set(drift, 2.2 + end * .6, 9.2 + end * 1.2); cam.lookAt(0, .6, 0);
+    show(eveG, 0); tap.visible = false; show(msg, 0); show(filt, 0); show(lock, 0);
+    keyA.concat(keyB, keyT, ghost).forEach(m => show(m, 0)); ph.forEach(q => show(q, 0));
+    meter.style.opacity = 0;
+    pulse.visible = s >= 3 && !reduce; pulse.position.set(-4 + ((clock * .45) % 1) * 8, 0, 0);
 
-    show(eve, 0); tap.visible = false; show(msg, 0); show(filt, 0); show(lock, 0);
-    keyA.concat(keyB, keyT, ghost).forEach(m => show(m, 0)); ph.forEach(p => show(p, 0));
-    $('meter').style.opacity = 0;
-    const rows = s => KEY.forEach((b, i) => { show(keyA[i], s); keyA[i].position.set(-6.05 + i * .3, 1.0, 0);
-      show(keyB[i], s); keyB[i].position.set(3.95 + i * .3, 1.0, 0); });
+    show(hero, k === 0 ? 2.6 * (1 - ease((u - .5) * 2.2)) + .001 : 0);
+    if (k === 0) { hero.rotation.y = reduce ? .4 : clock * .5; hero.userData.bar.rotation.z = reduce ? .8 : clock * .9; }
 
-    if (k === 0) {            // a secret message travels; anything on the wire can be copied
-      show(msg, 1); msg.position.set(lerp(-5, 5, ease((u - .15) / .55)), .95, 0); msg.rotation.set(0, 0, 0); msg.material.color.setHex(C.white);
-    } else if (k === 1) {     // XOR with the key scrambles, the same key unscrambles
-      const x = ease((u - .3) / .45), scr = x > 0 && x < 1;
-      rows(ease(u / .2));
-      show(msg, 1); msg.position.set(lerp(-5, 5, x), 1.55, 0);
+    if (s === 0) {
+      show(msg, 1); msg.position.set(lerp(-5, 5, ease((u - .1) / .6)), .95, 0); msg.rotation.set(0, 0, 0); msg.material.color.setHex(C.white);
+    } else if (s === 1) {
+      const x = ease((u - .25) / .5), scr = x > 0 && x < 1;
+      rows(ease(u / .2)); show(msg, 1); msg.position.set(lerp(-5, 5, x), 1.6, 0);
       msg.rotation.set(scr && !reduce ? clock * 3 : 0, scr && !reduce ? clock * 2 : 0, 0); msg.material.color.setHex(scr ? C.amber : C.white);
-    } else if (k === 2) {     // sending the key the ordinary way: Eve copies it silently
-      show(eve, ease(u / .2)); tap.visible = u > .15;
-      KEY.forEach((b, i) => { const x = travel(i, u, .15, .5), g = clamp((x - .5) * 3);
+    } else if (s === 2) {
+      show(eveG, ease(u / .2)); tap.visible = u > .15;
+      KEY.forEach((b, i) => { const x = travel(i, u, .12, .5), g = clamp((x - .5) * 3);
         show(keyA[i], 1); keyA[i].position.set(-6.05 + i * .3, 1.0, 0);
         show(keyT[i], x > 0 && x < 1 ? 1 : 0); keyT[i].position.set(lerp(-4, 4, x), 0, 0);
         show(ghost[i], x > .5 ? 1 : 0); ghost[i].position.set(lerp(0, -1.05 + i * .3, g), lerp(0, 2.6, g), 0);
         show(keyB[i], x >= 1 ? 1 : 0); keyB[i].position.set(3.95 + i * .3, 1.0, 0); });
-    } else if (k === 3) {     // single photons carry the bits in their polarisation
-      SEQ.forEach((s, i) => { const x = travel(i, u, .1, .45), p = ph[i];
-        show(p, x > 0 && x < 1 ? 1 : 0); tint(p, C.sky); p.position.set(lerp(-4, 4, x), 0, 0); p.userData.bar.rotation.z = POL[s]; });
-    } else if (k === 4) {     // right filter reads exactly; wrong filter = coin toss and a changed photon
+    } else if (s === 3) {
+      SEQ.forEach((c, i) => { const x = travel(i, u, .05, .5), q = ph[i];
+        show(q, x > 0 && x < 1 ? 1 : 0); tint(q, C.sky); q.position.set(lerp(-4, 4, x), 0, 0); q.userData.bar.rotation.z = POL[c]; });
+    } else if (s === 4) {
       show(filt, 1);
-      SEQ.forEach((s, i) => { const x = travel(i, u, .05, .5), p = ph[i], plus = BOBF[i] === '+';
-        const right = plus === (s === '|' || s === '—');
-        const out = right ? s : (plus ? (i % 2 ? '|' : '—') : (i % 2 ? '/' : '\\'));
-        show(p, x > 0 && x < 1 ? 1 : 0); p.position.set(lerp(-4, 4.6, x), 0, 0);
-        const after = p.position.x > 3.4; p.userData.bar.rotation.z = POL[after ? out : s]; tint(p, after ? (right ? C.aqua : C.amber) : C.sky);
-        if (x > 0 && x < 1) { fx.rotation.z = plus ? 0 : Math.PI / 4; labels.flt.textContent = 'Bob’s filter ' + BOBF[i]; } });
-    } else if (k === 5) {     // Eve measures with guessed filters, changes some photons, errors appear
-      show(eve, 1); tap.visible = true;
-      SEQ.forEach((s, i) => { const x = travel(i, u, .05, .45), p = ph[i], hit = EVEHIT[i] && x > .5;
-        show(p, x > 0 && x < 1 ? 1 : 0); p.position.set(lerp(-4, 4, x), x > .44 && x < .56 ? Math.sin((x - .44) / .12 * Math.PI) * .9 : 0, 0);
-        p.userData.bar.rotation.z = POL[s] + (hit ? Math.PI / 4 : 0); tint(p, hit ? C.red : C.sky); });
-      const m = ease((u - .6) / .3);
-      $('meter').style.opacity = u > .55 ? 1 : 0; $('mv').textContent = Math.round(m * 25) + ' %';
-      $('mf').style.width = (m * 100) + '%';   // bar spans 0–25 %, so the 11 % line sits at 44 %
-    } else {                  // QKD: both hold the same key
-      const s = ease(u / .35); show(lock, s); lock.rotation.y = reduce ? 0 : clock * .6; rows(s);
+      SEQ.forEach((c, i) => { const x = travel(i, u, .02, .5), q = ph[i], f = pick || BOBF[i], plus = f === '+';
+        const right = plus === (c === '|' || c === '-');
+        const out = right ? c : (plus ? (i % 2 ? '|' : '-') : (i % 2 ? '/' : '\\'));
+        show(q, x > 0 && x < 1 ? 1 : 0); q.position.set(lerp(-4, 4.6, x), 0, 0);
+        const after = q.position.x > 3.4; q.userData.bar.rotation.z = POL[after ? out : c]; tint(q, after ? (right ? C.aqua : C.amber) : C.sky);
+        if (x > 0 && x < 1) { fx.rotation.z = plus ? 0 : Math.PI / 4; labels.flt.firstChild.textContent = 'Bob’s filter ' + (plus ? '+' : '×'); } });
+    } else if (s === 5) {
+      const nT = Math.round(eveF * 6); show(eveG, eveF > 0 ? 1 : 0); tap.visible = eveF > 0;
+      SEQ.forEach((c, i) => { const x = travel(i, u, .02, .45), q = ph[i], tapped = i < nT, hit = tapped && i % 2 === 1 && x > .5;
+        show(q, x > 0 && x < 1 ? 1 : 0);
+        q.position.set(lerp(-4, 4, x), tapped && x > .44 && x < .56 ? Math.sin((x - .44) / .12 * Math.PI) * .9 : 0, 0);
+        q.userData.bar.rotation.z = POL[c] + (hit ? Math.PI / 4 : 0); tint(q, hit ? C.red : C.sky); });
+      meter.style.opacity = u > .15 ? 1 : 0;
+    } else if (s === 6) {
+      const sc = ease(u / .35); show(lock, sc); lock.rotation.y = reduce ? 0 : clock * .6; rows(sc);
     }
     if (!reduce) { eveRing.rotation.x = clock * 1.2; eveBody.rotation.y = clock; }
-    place('a', -5, -.95, 0, true); place('b', 5, -.95, 0, true); place('e', 0, 2.75, 0, eve.visible);
-    place('f', -1.8, -.4, 0, k === 3); place('flt', 3.4, -.95, 0, k === 4);
+    place('a', -5, -.95, 0, k > 0); place('b', 5, -.95, 0, k > 0); place('e', 0, 2.75, 0, eveG.visible);
+    place('f', -1.8, -.4, 0, s === 3); place('flt', 3.4, -.95, 0, s === 4);
     r.render(scene, cam);
   } };
 }
-</script></body></html>"""
-
-SCENES = [
-    dict(chip="A secret", title="Alice wants to send Bob a secret",
-         text="A message on the internet travels through cables and Wi-Fi that anyone can tap. "
-              "Whatever goes over the wire can be <b>copied</b> without anyone noticing."),
-    dict(chip="A key", title="Lock it with a key",
-         text="A <b>key</b> is a random list of 0s and 1s that only Alice and Bob know. Mixing the message with it "
-              "(<b>XOR</b>: flip the bit wherever the key has a 1) scrambles it; the same key unscrambles it."
-              "<br><code>message 0100 1101 &nbsp;XOR&nbsp; key 1011 0010 &nbsp;=&nbsp; scrambled 1111 1111</code>"),
-    dict(chip="The problem", title="But how do they share the key?",
-         text="If Alice sends the key as an ordinary signal, <b>Eve</b> (the eavesdropper) can copy every bit on "
-              "the way. Alice and Bob would never know, and Eve could read every message."),
-    dict(chip="Photons", title="Send each bit on a single photon",
-         text="A <b>photon</b> is the smallest packet of light. Light also wiggles in a direction, its "
-              "<b>polarisation</b>, shown by the white bar: <b>|</b> or <b>—</b> on the straight (+) setting, "
-              "<b>/</b> or <b>\\</b> on the diagonal (×) setting. The direction holds the bit."),
-    dict(chip="Filters", title="Reading a photon needs the right filter",
-         text="Bob reads each photon through a <b>filter</b> (+ or ×). <b style='color:#0F7B6C'>Right filter</b> "
-              "(photon turns aqua): he reads the exact bit. <b style='color:#C26A12'>Wrong filter</b> (amber): the "
-              "result is a coin toss <b>and the photon is changed</b>. Nobody can copy an unknown photon first."),
-    dict(chip="Spy caught", title="A spy leaves fingerprints",
-         text="Eve must guess filters too, so she changes some photons (<b style='color:#C2362F'>red</b>). "
-              "Alice and Bob compare a small sample in public: about <b>1 in 4</b> bits disagree. Above "
-              "<b>11 %</b> they throw the key away. Eve gains nothing."),
-    dict(chip="QKD", title="That is Quantum Key Distribution (QKD)",
-         text="Alice and Bob end up with the <b>same secret key</b>, and physics guarantees a spy would have been "
-              "noticed. The next chapters show exactly how: <b>BB84</b> first, photon by photon."),
-]
+})();
+</script>"""
 
 
-def intro_html():
-    return INTRO_HTML.replace("__SCENES__", json.dumps(SCENES).replace("</", "<\\/"))
+def scrolly_html():
+    """Scroll-driven 3-D intro for the Start here chapter (opening + one step per scene)."""
+    cards = ['<section class="qks-step hero-step"><div class="qks-card hero">'
+             '<h3>Can you send a secret that nobody can steal?</h3>'
+             '<p>Physics says yes. Scroll down and watch how, one photon at a time.</p>'
+             '<button class="qks-cue">Scroll to begin <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">'
+             '<path d="M12 5v13M6 13l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" '
+             'stroke-linejoin="round"/></svg></button></div></section>']
+    cards += [f'<section class="qks-step"><div class="qks-card"><h3>{s["title"]}</h3><p>{s["text"]}</p>'
+              f'{_EXTRA.get(i, "")}</div></section>' for i, s in enumerate(SCENES)]
+    return (SCROLLY_CSS + '<div id="qks"><div class="qks-stage"><div class="qks-rail" aria-label="Scenes"></div>'
+            '<div class="qks-meter" aria-hidden="true">Errors in the public sample: <b>25 %</b><div class="bar">'
+            '<div class="fill"></div><div class="lim"></div></div><div class="note">dashed line = 11 % limit</div></div>'
+            '<div class="qks-fallback">The 3-D view needs an internet connection (three.js). The story cards still work.</div>'
+            '</div><div class="qks-steps">' + "".join(cards) + '</div></div>' + SCROLLY_JS)
 
 
 # Chapter change: a navy card sweeps across while Streamlit swaps the tab, then the page is back at the top.

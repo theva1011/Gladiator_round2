@@ -9,7 +9,7 @@ Quantum-Learn-A-Thon, final round.
 
 | Tab | Protocol / topic | What you can do |
 |---|---|---|
-| Start here | The context, from zero | A 3-D film (three.js) and short sections on secret messages, keys, photons, filters, Alice/Bob/Eve, every short form, and the tools used. Each chapter starts with an *In plain words* box and ends with a button that moves on to the next chapter |
+| Start here | The context, from zero | A scroll-driven 3-D story (three.js) with two hands-on scenes, then short sections on secret messages, keys, photons, filters, Alice/Bob/Eve, every short form, and the tools used. Each chapter starts with an *In plain words* box and ends with a button that moves on to the next chapter |
 | BB84 | Prepare → measure → compare bases → sift → QBER → key | See every photon: Alice's bit and basis, Eve's filter, noise flips, Bob's basis and result, kept/checked/dropped |
 | QBER study | Channel noise vs intercept-resend Eve | A **noise-or-spy diagnosis** (calibrated baseline plus a binomial test); optional graphs: QBER curves over repeated runs with error bars, the 11 % abort line, CSV download and a detection-power chart |
 | B92 & E91 | Two-state protocol; entangled pairs with a CHSH Bell test | Kept-bit rate, QBER, S = 2.83 (quantum) vs ≤ 2 (Eve), comparison with BB84 |
