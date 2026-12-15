@@ -1,0 +1,17 @@
+tilt_deg,test,statistic,p_value,passed
+0.0,Frequency (monobit),ones = 0.4972,0.07658140903566996,True
+0.0,Runs,runs = 49865,0.3987115792189184,True
+0.0,"Chi-square, 4-bit blocks",chi2 = 17.3 (15 dof),0.29857260444035444,True
+0.0,Serial correlation (lag 1),r = +0.0027,0.39692470643888067,True
+2.0,Frequency (monobit),ones = 0.5316,4.426473733714326e-89,False
+2.0,Runs,runs = 49695,0.0,False
+2.0,"Chi-square, 4-bit blocks",chi2 = 414.5 (15 dof),6.166053090528974e-79,False
+2.0,Serial correlation (lag 1),r = +0.0021,0.5040512023345587,True
+5.0,Frequency (monobit),ones = 0.5845,0.0,False
+5.0,Runs,runs = 48471,0.0,False
+5.0,"Chi-square, 4-bit blocks",chi2 = 2997.5 (15 dof),0.0,False
+5.0,Serial correlation (lag 1),r = +0.0021,0.5097011589248053,True
+10.0,Frequency (monobit),ones = 0.6677,0.0,False
+10.0,Runs,runs = 44461,0.0,False
+10.0,"Chi-square, 4-bit blocks",chi2 = 13165.7 (15 dof),0.0,False
+10.0,Serial correlation (lag 1),r = -0.0020,0.5294695624286901,True
