@@ -99,6 +99,52 @@ st.markdown(f"""
 </div>
 """, unsafe_allow_html=True)
 
+TAB_NAMES = [":material/key: BB84", ":material/monitoring: QBER study", ":material/hub: B92 & E91",
+             ":material/casino: Randomness", ":material/lan: Secure network", ":material/fact_check: Record"]
+GLOSSARY = dict(zip(TAB_NAMES, [
+    "- **Photon / polarisation**: a single particle of light; its angle (| — / \\) carries the bit.\n"
+    "- **Basis (filter)**: the pair of directions used to send or read: + (| —) or × (/ \\).\n"
+    "- **Sifting**: Alice and Bob announce only their bases and keep the positions where they matched (about half).\n"
+    "- **QBER**: quantum bit error rate = wrong bits ÷ compared bits, measured on a public sample.\n"
+    "- **Abort limit (11 %)**: above this QBER no secure key is possible, so the key is thrown away.\n"
+    "- **Intercept-resend**: Eve measures each photon with a random filter and sends a new one: 25 % QBER.\n"
+    "- **No-cloning**: an unknown quantum state cannot be copied, so Eve must measure and disturb it.",
+    "- **Channel noise (bit flip)**: chance p that a photon's bit flips by accident; noise alone gives QBER ≈ p.\n"
+    "- **Repeated runs / error bars**: each point is the mean of many independent runs, ± one standard deviation.\n"
+    "- **Baseline (calibration)**: the wire's normal QBER, measured first with no attacker (100 000 photons).\n"
+    "- **Binomial test**: how likely this many errors are if only the usual noise is present.\n"
+    "- **p-value**: that likelihood. Below 1 % means the extra errors are blamed on a spy.\n"
+    "- **False alarm**: a spy reported when there was none (about 0–1 % here).\n"
+    "- **Detection power**: how often a spy tapping a given fraction is caught.",
+    "- **B92**: uses only two photon states, | for 0 and / for 1.\n"
+    "- **Non-orthogonal states**: states that cannot be told apart perfectly in one measurement.\n"
+    "- **Conclusive click**: a result impossible for one of the two states, so Bob knows the bit (about 25 %).\n"
+    "- **E91**: key from entangled photon pairs, one photon to Alice and one to Bob.\n"
+    "- **Entanglement**: two photons sharing one state; measured at the same angle they always agree.\n"
+    "- **Bell / CHSH test**: a number S from four angle pairs. Classical ≤ 2, quantum up to 2.83 (2√2).\n"
+    "- **S ≤ 2**: the pairs are no longer entangled, so someone measured them.",
+    "- **QRNG**: quantum random number generator: measure / with the + filter for a true 50/50 bit.\n"
+    "- **Bias (source tilt)**: a misaligned source that makes one bit more likely.\n"
+    "- **Monobit test**: are there about as many 1s as 0s?\n"
+    "- **Runs test**: are streaks like 000 or 1111 as common as chance predicts?\n"
+    "- **Chi-square (4-bit blocks)**: do all 16 patterns 0000–1111 appear equally often?\n"
+    "- **Serial correlation**: does one bit predict the next? Should be near 0.\n"
+    "- **Pass rule**: a test passes when its p-value ≥ 0.01.",
+    "- **Link**: one BB84 run between two neighbouring stations.\n"
+    "- **Trusted node (relay)**: a station that sees both its keys in the clear; it must be physically secure.\n"
+    "- **XOR key forwarding**: a relay announces left key XOR right key; only the receiver can use it.\n"
+    "- **One-time pad**: message XOR key. Unbreakable if the key is random, secret, as long as the message and used once.\n"
+    "- **Ciphertext**: the encrypted bits, the only thing sent in public.\n"
+    "- **Error correction**: comparing parities of blocks to find and fix the bits noise flipped.\n"
+    "- **Parity bits leaked**: what error correction reveals in public; removed later.\n"
+    "- **Privacy amplification**: shrinks the key with a random hash so Eve's partial knowledge is erased.",
+    "- **Simulation**: software model, no optical hardware.\n"
+    "- **Born rule**: P(bit 0) = cos²(photon angle − filter angle).\n"
+    "- **Seed**: starting number of the random generator; the same seed repeats the same run.\n"
+    "- **Run record**: JSON log of every setting and result, for evidence and replay.\n"
+    "- **Not simulated**: photon loss, detector effects, channel authentication, finite-key proofs.",
+]))
+
 with st.sidebar:
     st.header("Run settings")
     seed = st.number_input("Random seed", 0, 10_000, 7, help="Same seed = same result, so runs can be repeated.")
@@ -110,19 +156,13 @@ with st.sidebar:
         '<tr><td class="basis">×</td><td>/</td><td>\\</td></tr></table>', unsafe_allow_html=True)
     st.markdown("Right filter → exact bit. Wrong filter → 50/50 coin toss **and the photon changes**.")
     st.divider()
-    with st.expander("Glossary"):
-        st.markdown(
-            "- **Basis**: which pair of directions is used, + (| —) or × (/ \\).\n"
-            "- **Sifting**: keep only positions where Alice's and Bob's bases matched.\n"
-            "- **QBER**: quantum bit error rate = wrong bits ÷ compared bits.\n"
-            "- **Intercept-resend**: Eve measures each photon and sends a new one.\n"
-            "- **CHSH S**: Bell-test number. Quantum pairs give 2.83; anything classical gives ≤ 2.\n"
-            "- **One-time pad**: message XOR key. Unbreakable if the key is secret and used once.\n"
-            "- **Trusted node**: a relay that sees the key and passes it on; it must be trusted."
-        )
+    # the glossary follows the open tab (st.tabs with a key reports it in session_state)
+    open_name = st.session_state.get("tab")
+    open_name = open_name if open_name in GLOSSARY else TAB_NAMES[0]
+    with st.expander(f"Glossary: {open_name.split(': ', 1)[1]}", icon=":material/menu_book:"):
+        st.markdown(GLOSSARY[open_name])
 
-tabs = st.tabs([":material/key: BB84", ":material/monitoring: QBER study", ":material/hub: B92 & E91",
-                ":material/casino: Randomness", ":material/lan: Secure network", ":material/fact_check: Record"])
+tabs = st.tabs(TAB_NAMES, key="tab", on_change="rerun")
 
 # ---------------------------------------------------------------- 1. BB84
 with tabs[0]:
